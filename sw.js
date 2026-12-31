@@ -1,4 +1,4 @@
-const CACHE_NAME = 'camlink-pwa-v2';
+const CACHE_NAME = 'camlink-pwa-v3';
 const ASSETS = [
   './',
   './index.html',
