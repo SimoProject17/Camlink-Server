@@ -30,6 +30,7 @@
     .badge { background:rgba(11,15,23,0.72); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,0.12); padding:5px 9px; border-radius:999px; font-size:12px; width:fit-content; }
     .overlay-controls { pointer-events:auto; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
     #blackout { display:none; position:fixed; inset:0; background:#000; z-index:10000; color:#475569; font-size:13px; align-items:flex-end; justify-content:center; padding:24px; text-align:center; user-select:none; touch-action:manipulation; }
+    #installBanner { display:none; position:fixed; left:14px; right:14px; bottom:14px; z-index:9998; background:#131a26; border:1px solid #2dd4bf; border-radius:14px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,0.55); align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
     textarea { width:100%; min-height:76px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; margin-top:8px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
     .muted { color:var(--muted); font-size:13px; }
@@ -39,6 +40,16 @@
 </head>
 <body>
   <div id="blackout">Trasmissione attiva (modalità schermo nero). Tocca due volte per riaccendere.</div>
+  <div id="installBanner">
+    <div style="flex:1; min-width:180px;">
+      <strong style="color:#e6edf7; font-size:14px;">Installa CamLink</strong>
+      <div id="installText" style="color:#93a4bc; font-size:12px; margin-top:2px;">Aggiungila alla schermata Home per aprirla come app.</div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="btnBannerClose">Dopo</button>
+      <button type="button" class="primary" id="btnBannerInstall">Installa</button>
+    </div>
+  </div>
   <div class="app">
     <div class="card row" style="justify-content:space-between;">
       <div><strong>CamLink WebRTC</strong><div class="muted" id="status">Stato: in attesa</div></div>
@@ -116,7 +127,10 @@
     const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
     const $ = (id) => document.getElementById(id);
     const videoView = $('videoView'), stageWrap = $('stageWrap'), blackout = $('blackout'), statusEl = $('status'), wsStatusEl = $('wsStatus'), resBadge = $('resBadge'), cameraDevice = $('cameraDevice'), zoomRange = $('zoomRange'), zoomLabel = $('zoomLabel'), btnZoomMin = $('btnZoomMin'), btnInstall = $('btnInstall');
+    const installBanner = $('installBanner'), btnBannerInstall = $('btnBannerInstall'), btnBannerClose = $('btnBannerClose'), installText = $('installText');
     let localStream = null, pc = null, ws = null, pseudoFullscreen = false, manualDisconnect = false, reconnectTimer = null, reconnectAttempt = 0, remoteQualityMode = null, zoomCaps = null, offeringInFlight = false, wakeLock = null, lastBlackoutTap = 0, deferredPrompt = null;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
     const setStatus = (msg) => { statusEl.textContent = 'Stato: ' + msg; };
     const setWsStatus = (msg) => { wsStatusEl.textContent = 'WebSocket: ' + msg; };
     const params = new URLSearchParams(location.search);
@@ -352,8 +366,37 @@
       if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
       configureZoomControls(null); videoView.srcObject = null; $('localSdp').value = ''; resBadge.textContent = 'Risoluzione: --'; setStatus('resettato'); setWsStatus('disconnesso');
     });
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; btnInstall.style.display = ''; });
-    btnInstall.addEventListener('click', async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice.catch(() => {}); deferredPrompt = null; btnInstall.style.display = 'none'; });
+    async function triggerInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null;
+      installBanner.style.display = 'none';
+      btnInstall.style.display = 'none';
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      if (isStandalone || sessionStorage.getItem('camlink_install_dismissed')) return;
+      deferredPrompt = e;
+      btnInstall.style.display = '';
+      installBanner.style.display = 'flex';
+    });
+    btnBannerInstall.addEventListener('click', triggerInstall);
+    btnInstall.addEventListener('click', triggerInstall);
+    btnBannerClose.addEventListener('click', () => {
+      installBanner.style.display = 'none';
+      sessionStorage.setItem('camlink_install_dismissed', '1');
+    });
+    window.addEventListener('appinstalled', () => {
+      installBanner.style.display = 'none';
+      btnInstall.style.display = 'none';
+      deferredPrompt = null;
+    });
+    if (isIos && !isStandalone && !sessionStorage.getItem('camlink_install_dismissed')) {
+      installText.textContent = 'Su iPhone: tocca Condividi → Aggiungi a Home.';
+      btnBannerInstall.style.display = 'none';
+      installBanner.style.display = 'flex';
+    }
     if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   </script>
 </body>
