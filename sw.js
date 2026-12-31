@@ -1,4 +1,4 @@
-const CACHE_NAME = 'camlink-pwa-v1';
+const CACHE_NAME = 'camlink-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,11 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        ASSETS.map((asset) => cache.add(asset))
+      );
+    }).then(() => self.skipWaiting())
   );
 });
 
