@@ -1,8 +1,5 @@
-const CACHE_NAME = 'camlink-pwa-v3';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
+const CACHE_NAME = 'camlink-pwa-v4';
+const STATIC_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -11,7 +8,7 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await Promise.allSettled(ASSETS.map((asset) => cache.add(asset)));
+      await Promise.allSettled(STATIC_ASSETS.map((u) => cache.add(u)));
     }).then(() => self.skipWaiting())
   );
 });
@@ -29,12 +26,30 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== location.origin) return;
 
+  const isHtmlOrManifest =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/manifest.json');
+
+  if (isHtmlOrManifest) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+        }
+        return res;
+      }).catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) =>
       cached || fetch(event.request).then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
         }
         return res;
       }).catch(() => cached)
