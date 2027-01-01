@@ -1,1944 +1,687 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Scarabeo - Gioco da Tavolo</title>
-<meta name="theme-color" content="#4a2e1b">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Scarabeo">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" type="image/jpeg" href="./icona.jpg">
-<link rel="apple-touch-icon" href="./icona.jpg">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<style>
-  :root {
-    --wood-dark: #4a2e1b;
-    --wood-mid: #6b4423;
-    --wood-light: #8d5c32;
-    --felt: #1e4d3b;
-    --felt-dark: #15382b;
-    --tile-bg: #f6ebd4;
-    --tile-border: #cbb38a;
-    --tile-shadow: #9e845c;
-    --tile-text: #2c1e12;
-    --tw: #c0392b;
-    --dw: #e67e22;
-    --tl: #2980b9;
-    --dl: #3498db;
-    --center: #d4af37;
-    --cell-bg: #265c47;
-    --cell-border: #194031;
-    --accent: #e5b84b;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-
-  body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at center, var(--wood-light), var(--wood-dark));
-    color: #f8f1e5;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px;
-  }
-
-  header {
-    width: 100%;
-    max-width: 1100px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 14px;
-    background: rgba(20, 12, 6, 0.55);
-    border: 1px solid rgba(229, 184, 75, 0.35);
-    border-radius: 12px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: 1px;
-    color: var(--accent);
-    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  button {
-    cursor: pointer;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-weight: 700;
-    font-size: 0.9rem;
-    transition: transform 0.1s, filter 0.15s, background 0.15s;
-  }
-  button:active { transform: translateY(1px); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  .btn-primary { background: var(--accent); color: #2b1a0c; }
-  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-  .btn-secondary { background: rgba(255,255,255,0.14); color: #f8f1e5; border: 1px solid rgba(255,255,255,0.2); }
-  .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
-  .btn-danger { background: #a93226; color: #fff; }
-  .btn-success { background: #27ae60; color: #fff; }
-  .btn-audio-on { background: rgba(39, 174, 96, 0.35); color: #dff9ea; border: 1px solid #27ae60; }
-  .btn-install {
-    background: linear-gradient(135deg, #2ecc71, #27ae60);
-    color: #0b2414;
-    border: 1px solid #a9dfbf;
-    box-shadow: 0 0 14px rgba(46, 204, 113, 0.45);
-  }
-  .btn-install:hover:not(:disabled) { filter: brightness(1.08); }
-  .install-banner {
-    width: 100%;
-    max-width: 1100px;
-    display: none;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    margin-bottom: 10px;
-    border-radius: 10px;
-    background: rgba(39, 174, 96, 0.22);
-    border: 1px solid #2ecc71;
-    font-size: 0.88rem;
-    flex-wrap: wrap;
-  }
-  .install-banner.show { display: flex; }
-
-  .game-container {
-    width: 100%;
-    max-width: 1180px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 260px;
-    gap: 10px;
-    align-items: start;
-  }
-
-  @media (max-width: 900px) {
-    .game-container { grid-template-columns: 1fr; }
-  }
-
-  .board-wrapper {
-    background: var(--wood-dark);
-    padding: 6px;
-    border-radius: 14px;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.5), inset 0 0 0 2px #8a5a36;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-  }
-
-  .board {
-    display: grid;
-    grid-template-columns: repeat(15, 1fr);
-    grid-template-rows: repeat(15, 1fr);
-    gap: 1.5px;
-    width: min(100%, 72vh, 760px);
-    aspect-ratio: 1 / 1;
-    background: var(--felt-dark);
-    padding: 3px;
-    border-radius: 6px;
-  }
-
-  .cell {
-    position: relative;
-    background: var(--cell-bg);
-    border: 1px solid var(--cell-border);
-    border-radius: 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: clamp(7px, 1.3vw, 11px);
-    font-weight: 800;
-    color: rgba(255,255,255,0.85);
-    text-align: center;
-    cursor: pointer;
-    transition: background 0.12s;
-  }
-  .cell:hover { filter: brightness(1.18); }
-  .cell.tw { background: var(--tw); }
-  .cell.dw { background: var(--dw); }
-  .cell.tl { background: var(--tl); }
-  .cell.dl { background: var(--dl); }
-  .cell.center { background: var(--center); color: #3a2605; font-size: clamp(10px, 1.8vw, 16px); }
-  .cell.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-  .tile {
-    width: 94%;
-    height: 94%;
-    background: linear-gradient(145deg, #fbf3e4, var(--tile-bg));
-    border: 1px solid var(--tile-border);
-    border-radius: 5px;
-    box-shadow: 0 2px 0 var(--tile-shadow), 0 3px 5px rgba(0,0,0,0.35);
-    color: var(--tile-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    font-weight: 800;
-    font-size: clamp(12px, 2.4vw, 21px);
-    cursor: grab;
-    z-index: 2;
-  }
-  .tile:active { cursor: grabbing; }
-  .tile .pts {
-    position: absolute;
-    bottom: 1px;
-    right: 3px;
-    font-size: clamp(7px, 1vw, 10px);
-    font-weight: 700;
-    opacity: 0.85;
-  }
-  .tile.selected { outline: 3px solid var(--accent); transform: translateY(-4px); z-index: 10; }
-  .tile.temp { box-shadow: 0 0 0 2px #f1c40f, 0 3px 6px rgba(0,0,0,0.4); }
-  .tile.locked { cursor: default; }
-  .tile.joker-set { color: #9b2226; }
-
-  .rack-area {
-    margin-top: 8px;
-    width: min(100%, 72vh, 760px);
-    background: linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
-    border: 2px solid #8c5c34;
-    border-radius: 10px;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    box-shadow: 0 6px 14px rgba(0,0,0,0.4);
-  }
-
-  /* Barra Anteprima Punteggio */
-  .score-preview {
-    display: none;
-    justify-content: space-between;
-    align-items: center;
-    padding: 7px 12px;
-    border-radius: 8px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(0,0,0,0.35);
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .score-preview.show { display: flex; }
-  .score-preview.valid {
-    background: rgba(39, 174, 96, 0.25);
-    border-color: #2ecc71;
-    color: #d5f5e3;
-  }
-  .score-preview.invalid {
-    background: rgba(192, 57, 43, 0.28);
-    border-color: #e74c3c;
-    color: #fadbd8;
-  }
-  .preview-pts {
-    font-size: 1.05rem;
-    color: var(--accent);
-    white-space: nowrap;
-  }
-
-  .rack { display: flex; justify-content: center; gap: 6px; min-height: 54px; align-items: center; }
-  .rack .tile { width: 48px; height: 48px; font-size: 1.45rem; }
-  .rack .tile .pts { font-size: 0.72rem; bottom: 2px; right: 4px; }
-
-  @media (max-width: 500px) {
-    .rack .tile { width: 40px; height: 40px; font-size: 1.2rem; }
-  }
-
-  .controls { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-  .sidebar { display: flex; flex-direction: column; gap: 10px; }
-
-  .card {
-    background: rgba(20, 12, 6, 0.6);
-    border: 1px solid rgba(229, 184, 75, 0.25);
-    border-radius: 12px;
-    padding: 12px;
-  }
-
-  .card h3 {
-    font-size: 0.95rem;
-    color: var(--accent);
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-  }
-
-  .player-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px;
-    border-radius: 8px;
-    margin-bottom: 6px;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid transparent;
-  }
-  .player-row.active { background: rgba(229, 184, 75, 0.18); border-color: var(--accent); }
-  .player-name { font-weight: 700; display: flex; align-items: center; gap: 6px; }
-  .player-score { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
-
-  .status-bar {
-    font-size: 0.88rem;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: rgba(30, 77, 59, 0.7);
-    border: 1px solid rgba(255,255,255,0.15);
-    line-height: 1.4;
-  }
-
-  .history { max-height: 200px; overflow-y: auto; font-size: 0.84rem; display: flex; flex-direction: column; gap: 5px; }
-  .history-item { padding: 5px 8px; background: rgba(255,255,255,0.05); border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .def-chip {
-    background: rgba(229, 184, 75, 0.16);
-    border: 1px solid rgba(229, 184, 75, 0.45);
-    color: var(--accent);
-    border-radius: 5px;
-    padding: 2px 6px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    cursor: pointer;
-    margin-left: 4px;
-  }
-  .def-chip:hover { background: rgba(229, 184, 75, 0.32); }
-  .def-badge {
-    display: inline-block;
-    font-size: 0.75rem;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(39, 174, 96, 0.25);
-    border: 1px solid #2ecc71;
-    color: #d5f5e3;
-    margin-bottom: 8px;
-  }
-  .def-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  .def-links a {
-    font-size: 0.82rem;
-    color: var(--accent);
-    text-decoration: underline;
-  }
-  .meta-row { display: flex; justify-content: space-between; font-size: 0.85rem; opacity: 0.9; margin-top: 6px; }
-
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.78);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    padding: 16px;
-  }
-  .modal-backdrop.open { display: flex; }
-
-  .modal {
-    background: #2b1d12;
-    border: 2px solid var(--accent);
-    border-radius: 14px;
-    padding: 20px;
-    max-width: 460px;
-    width: 100%;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
-    color: #f8f1e5;
-  }
-  .modal h2 { color: var(--accent); margin-bottom: 12px; font-size: 1.4rem; }
-  .modal p { font-size: 0.92rem; line-height: 1.45; margin-bottom: 12px; opacity: 0.92; }
-
-  .mode-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-  .mode-btn {
-    text-align: left;
-    padding: 12px;
-    background: rgba(255,255,255,0.08);
-    color: #f8f1e5;
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 10px;
-  }
-  .mode-btn:hover { background: rgba(229, 184, 75, 0.2); border-color: var(--accent); }
-  .mode-btn small { display: block; font-weight: 400; opacity: 0.8; margin-top: 2px; }
-
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: 0.85rem; margin-bottom: 4px; color: var(--accent); font-weight: 600; }
-  .field input, .field select {
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.25);
-    background: rgba(0,0,0,0.3);
-    color: #fff;
-    font-size: 0.95rem;
-  }
-
-  .alpha-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
-  .alpha-btn { padding: 10px 0; background: var(--tile-bg); color: var(--tile-text); font-weight: 800; font-size: 1.05rem; }
-
-  .room-code {
-    font-family: monospace;
-    font-size: 1.35rem;
-    letter-spacing: 2px;
-    background: rgba(0,0,0,0.4);
-    padding: 10px;
-    border-radius: 8px;
-    text-align: center;
-    color: var(--accent);
-    border: 1px dashed var(--accent);
-    margin: 8px 0;
-    user-select: text;
-    -webkit-user-select: text;
-  }
-
-  .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; margin-top: 6px; cursor: pointer; }
-  .checkbox-row input { width: auto; }
-
-  @media (max-width: 900px) {
-    body { padding: 4px; }
-    header { padding: 6px 8px; margin-bottom: 6px; }
-    .board-wrapper { padding: 4px; border-radius: 10px; }
-    .board {
-      width: calc(100vw - 16px);
-      max-width: none;
-      gap: 1px;
-      padding: 2px;
-    }
-    .rack-area {
-      width: calc(100vw - 16px);
-      max-width: none;
-      padding: 6px;
-      margin-top: 6px;
-    }
-  }
-
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CamLink WebRTC — Videosorveglianza</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    :root { --bg:#0b0f17; --panel:#131a26; --border:#253247; --text:#e6edf7; --muted:#93a4bc; --accent:#2dd4bf; --danger:#f87171; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); padding:14px; }
+    .app { max-width:960px; margin:0 auto; display:grid; gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    button, select, input, textarea { background:#0d131d; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:9px 12px; font-size:14px; }
+    input[type="text"] { flex:1; min-width:140px; }
+    input[type="range"] { accent-color:var(--accent); cursor:pointer; }
+    button { cursor:pointer; font-weight:600; }
+    button.primary { background:var(--accent); color:#06201c; border-color:transparent; }
+    button.danger { border-color:rgba(248,113,113,0.5); color:var(--danger); }
+    .stage-wrap { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:16/9; border:1px solid var(--border); }
+    .stage-wrap.pseudo-fs { position:fixed; inset:0; z-index:9999; aspect-ratio:auto; border-radius:0; border:none; }
+    video { width:100%; height:100%; object-fit:contain; display:block; background:#000; }
+    .overlay { position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:10px; }
+    .badge { background:rgba(11,15,23,0.72); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,0.12); padding:5px 9px; border-radius:999px; font-size:12px; width:fit-content; }
+    .overlay-controls { pointer-events:auto; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+    #blackout { display:none; position:fixed; inset:0; background:#000; z-index:10000; color:#475569; font-size:13px; align-items:flex-end; justify-content:center; padding:24px; text-align:center; user-select:none; touch-action:manipulation; }
+    #installBanner { display:none; position:fixed; left:14px; right:14px; bottom:14px; z-index:9998; background:#131a26; border:1px solid #2dd4bf; border-radius:14px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,0.55); align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    textarea { width:100%; min-height:76px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; margin-top:8px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+    .muted { color:var(--muted); font-size:13px; }
+    details summary { cursor:pointer; font-weight:600; font-size:14px; }
+    .zoom-box { display:flex; align-items:center; gap:8px; flex:1; min-width:220px; }
+    .diag-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px; margin-top:8px; font-size:12px; }
+    .diag-item { background:#0d131d; border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+    .diag-item strong { display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
+  </style>
 </head>
 <body>
-
-<header>
-  <div class="logo">🐞 SCARABEO</div>
-  <div class="header-actions">
-    <button class="btn-secondary" id="btnMusic" title="Attiva/Disattiva musica di sottofondo">🎵 Musica: Off</button>
-    <button class="btn-secondary" id="btnSfx" title="Attiva/Disattiva effetti sonori">🔔 Suoni: On</button>
-    <button class="btn-secondary" id="btnNewGame">Nuova Partita</button>
-    <button class="btn-secondary" id="btnOnline">Online P2P</button>
-    <button class="btn-install" id="btnInstall" title="Installa Scarabeo sulla schermata Home">📲 Installa App</button>
-    <button class="btn-secondary" id="btnRules">Regole</button>
-  </div>
-</header>
-
-<div class="install-banner show" id="installBanner">
-  <span>📲 <strong>Scarabeo</strong> è installabile come app sul tuo smartphone.</span>
-  <div style="display:flex; gap:8px; align-items:center;">
-    <button class="btn-success" id="btnBannerInstall" style="padding:6px 12px; font-size:0.82rem;">Installa ora</button>
-    <button class="btn-secondary" id="btnDismissInstall" style="padding:6px 10px; font-size:0.82rem;">Chiudi</button>
-  </div>
-</div>
-
-<div class="game-container">
-  <div class="board-wrapper">
-    <div class="board" id="board"></div>
-
-    <div class="rack-area">
-      <div class="score-preview" id="scorePreview">
-        <span id="previewText">Anteprima mossa</span>
-        <span class="preview-pts" id="previewPts">0 pt</span>
-      </div>
-      <div class="rack" id="rack"></div>
-      <div class="controls">
-        <button class="btn-success" id="btnPlay">Gioca Parola</button>
-        <button class="btn-secondary" id="btnRecall">Ritira</button>
-        <button class="btn-secondary" id="btnShuffle">Mescola</button>
-        <button class="btn-secondary" id="btnSwap">Cambia</button>
-        <button class="btn-danger" id="btnPass">Passa</button>
-      </div>
+  <div id="blackout">Trasmissione attiva (modalità schermo nero). Tocca due volte per riaccendere.</div>
+  <div id="installBanner">
+    <div style="flex:1; min-width:180px;">
+      <strong style="color:#e6edf7; font-size:14px;">Installa CamLink</strong>
+      <div id="installText" style="color:#93a4bc; font-size:12px; margin-top:2px;">Aggiungila alla schermata Home per aprirla come app.</div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="btnBannerClose">Dopo</button>
+      <button type="button" class="primary" id="btnBannerInstall">Installa</button>
     </div>
   </div>
-
-  <div class="sidebar">
+  <div class="app">
+    <div class="card row" style="justify-content:space-between;">
+      <div><strong>CamLink WebRTC</strong><div class="muted" id="status">Stato: in attesa</div></div>
+      <div class="row">
+        <select id="role"><option value="sender">Trasmettitore (Camera)</option><option value="receiver">Ricevitore (Monitor)</option></select>
+        <select id="facing" class="sender-only"><option value="environment">Posteriore</option><option value="user">Frontale</option></select>
+        <select id="cameraDevice" class="sender-only" title="Lente / dispositivo rilevato"><option value="">Auto lente</option></select>
+        <select id="preset" class="sender-only">
+          <option value="1080">1080p (16:9)</option>
+          <option value="4:3">4:3 (Campo largo)</option>
+          <option value="720">720p (16:9)</option>
+          <option value="max">Max (4K/30)</option>
+        </select>
+        <select id="qualityMode" class="sender-only" title="Priorità streaming">
+          <option value="motion">Fluidità (FPS)</option>
+          <option value="detail">Dettaglio (Nitidezza)</option>
+        </select>
+      </div>
+    </div>
+    <div class="card sender-only">
+      <div class="row" style="justify-content:space-between;">
+        <div class="zoom-box">
+          <span class="muted" style="white-space:nowrap;">Zoom:</span>
+          <input type="range" id="zoomRange" min="1" max="1" step="0.1" value="1" disabled style="flex:1;" />
+          <span class="muted" id="zoomLabel" style="min-width:84px; text-align:right;">N/D</span>
+        </div>
+        <button type="button" id="btnZoomMin" disabled>Grandangolo (min)</button>
+      </div>
+    </div>
     <div class="card">
-      <h3>Giocatori</h3>
-      <div id="playersList"></div>
-      <div class="meta-row">
-        <span>Sacchetto: <strong id="bagCount">130</strong> tessere</span>
-        <span id="modeBadge">vs AI</span>
+      <div class="muted" style="margin-bottom:6px;">Connessione automatica (WebSocket)</div>
+      <div class="row">
+        <input type="text" id="wsUrl" placeholder="wss://camlink-server-d5yl.onrender.com" />
+        <input type="text" id="roomId" value="casa1" placeholder="Codice stanza" style="max-width:130px;" />
+        <button type="button" class="primary" id="btnWsConnect">Connetti Stanza</button>
+        <button type="button" id="btnShareLink">Copia link monitor</button>
+        <button type="button" id="btnInstall" style="display:none;">Installa app</button>
       </div>
-      <label class="checkbox-row">
-        <input type="checkbox" id="strictDict" checked>
-        <span>Verifica dizionario italiano</span>
-      </label>
-      <div class="meta-row" style="flex-direction:column; gap:4px; align-items:flex-start;">
-        <span id="dictStatus" style="font-size:0.78rem; color:#f1c40f;">Caricamento dizionario_it.txt...</span>
-        <label style="font-size:0.78rem; cursor:pointer; text-decoration:underline; color:var(--accent);">
-          Carica dizionario (.txt)
-          <input type="file" id="dictFileInput" accept=".txt" style="display:none;">
-        </label>
+      <div class="muted" id="wsStatus" style="margin-top:6px;">WebSocket: disconnesso</div>
+    </div>
+    <div class="stage-wrap" id="stageWrap">
+      <video id="videoView" autoplay playsinline muted></video>
+      <div class="overlay">
+        <div class="badge" id="resBadge">Risoluzione: --</div>
+        <div class="overlay-controls">
+          <button type="button" id="btnBlackout" class="sender-only">Schermo nero</button>
+          <button type="button" id="btnFs">Schermo intero</button>
+        </div>
       </div>
     </div>
-
+    <div class="card row">
+      <button type="button" class="primary" id="btnStart">Avvia camera / Monitor</button>
+      <button type="button" id="btnCreateOffer" class="sender-only">Crea Offerta</button>
+      <button type="button" class="danger" id="btnReset">Reset</button>
+    </div>
     <div class="card">
-      <h3>Stato</h3>
-      <div class="status-bar" id="statusMsg">Benvenuto in Scarabeo! Tocca una lettera e poi una casella, oppure trascinala.</div>
+      <details open>
+        <summary>Diagnostica minima</summary>
+        <div class="diag-grid">
+          <div class="diag-item"><strong>Segnalazione</strong><span id="diagSignaling">disconnesso</span></div>
+          <div class="diag-item"><strong>ICE / Peer</strong><span id="diagIce">new / new</span></div>
+          <div class="diag-item"><strong>Track locale</strong><span id="diagTrack">nessuno</span></div>
+          <div class="diag-item"><strong>Ultimo errore</strong><span id="diagError">nessuno</span></div>
+        </div>
+      </details>
     </div>
-
     <div class="card">
-      <h3>Cronologia</h3>
-      <div class="history" id="historyList">
-        <div style="opacity:0.6;">Nessuna mossa ancora.</div>
-      </div>
+      <details>
+        <summary>Fallback manuale (Copia / Incolla SDP)</summary>
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <strong style="font-size:13px;">Segnale locale</strong>
+            <textarea id="localSdp" readonly placeholder="Qui apparirà Offer o Answer..."></textarea>
+            <div class="row" style="margin-top:6px;"><button type="button" id="btnCopy">Copia</button></div>
+          </div>
+          <div>
+            <strong style="font-size:13px;">Segnale remoto</strong>
+            <textarea id="remoteSdp" placeholder="Incolla qui Offer o Answer..."></textarea>
+            <div class="row" style="margin-top:6px;"><button type="button" id="btnApplyRemote">Applica SDP Remoto</button></div>
+          </div>
+        </div>
+      </details>
     </div>
   </div>
-</div>
+  <script>
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+    const $ = (id) => document.getElementById(id);
+    const videoView = $('videoView'), stageWrap = $('stageWrap'), blackout = $('blackout'), statusEl = $('status'), wsStatusEl = $('wsStatus'), resBadge = $('resBadge'), cameraDevice = $('cameraDevice'), zoomRange = $('zoomRange'), zoomLabel = $('zoomLabel'), btnZoomMin = $('btnZoomMin'), btnInstall = $('btnInstall');
+    const installBanner = $('installBanner'), btnBannerInstall = $('btnBannerInstall'), btnBannerClose = $('btnBannerClose'), installText = $('installText');
 
-<!-- Modale Nuova Partita -->
-<div class="modal-backdrop open" id="startModal">
-  <div class="modal">
-    <h2>Nuova Partita a Scarabeo</h2>
-    <p>Scegli la modalità di gioco. Tutto funziona direttamente nel browser, anche su GitHub Pages.</p>
-    <div class="mode-grid">
-      <button class="mode-btn" id="startAI_Easy">
-        🤖 Contro Computer (Facile)
-        <small>Ottimo per una partita rilassante</small>
-      </button>
-      <button class="mode-btn" id="startAI_Med">
-        🧠 Contro Computer (Medio)
-        <small>Cerca parole più lunghe e caselle bonus</small>
-      </button>
-      <button class="mode-btn" id="startAI_Hard">
-        🔥 Contro Computer (Difficile)
-        <small>Analizza più incroci, incroci multipli e moltiplicatori</small>
-      </button>
-      <button class="mode-btn" id="startAI_God">
-        ⚡ Contro Computer (Divinità)
-        <small>Ricerca quasi esaustiva, Scarabei e punteggi massimi</small>
-      </button>
-      <button class="mode-btn" id="startLocal">
-        👥 Locale (Passa e Gioca)
-        <small>Due giocatori sullo stesso dispositivo con schermo di copertura</small>
-      </button>
-      <button class="mode-btn" id="startOnlineOpen">
-        🌐 Multigiocatore Online (P2P)
-        <small>Gioca con un amico tramite codice stanza (PeerJS)</small>
-      </button>
-    </div>
-  </div>
-</div>
+    const myPeerId = 'p-' + Math.random().toString(36).slice(2, 10);
+    const peers = new Map();
+    const peerMeta = new Map();
+    const remoteStreams = new Map();
 
+    let localStream = null, ws = null, pseudoFullscreen = false, manualDisconnect = false, reconnectTimer = null, reconnectAttempt = 0, remoteQualityMode = null, zoomCaps = null, wakeLock = null, lastBlackoutTap = 0, deferredPrompt = null;
+    let lastErrorMsg = 'nessuno', lastIceState = 'new', lastConnState = 'new', backgroundedAt = 0;
 
-<!-- Modale Riprendi Partita in Sospeso -->
-<div class="modal-backdrop" id="resumeModal">
-  <div class="modal">
-    <h2>Partita in Sospeso</h2>
-    <p id="resumeSummary">Hai una partita non terminata. Vuoi riprenderla da dove l'avevi lasciata?</p>
-    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
-      <button class="btn-secondary" id="btnDiscardSaved">Nuova partita</button>
-      <button class="btn-success" id="btnResumeGame">Riprendi partita</button>
-    </div>
-  </div>
-</div>
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
 
-<!-- Modale Online P2P -->
-<div class="modal-backdrop" id="onlineModal">
-  <div class="modal">
-    <h2>Multigiocatore Online (P2P)</h2>
-    <p>Crea una stanza e invia il codice al tuo avversario, oppure inserisci il suo codice per unirti.</p>
-    <div class="field">
-      <button class="btn-primary" id="btnCreateRoom" style="width:100%;">Crea Stanza</button>
-      <div id="roomInfo" style="display:none; margin-top:8px;">
-        <div class="room-code" id="roomCodeDisplay">----</div>
-        <p style="font-size:0.82rem; margin:4px 0;">Condividi questo codice. In attesa dell'avversario...</p>
-      </div>
-    </div>
-    <hr style="border:none; border-top:1px solid rgba(255,255,255,0.15); margin:12px 0;">
-    <div class="field">
-      <label for="joinCodeInput">Unisciti a una stanza</label>
-      <input type="text" id="joinCodeInput" placeholder="Incolla il codice stanza">
-    </div>
-    <div style="display:flex; gap:8px; justify-content:flex-end;">
-      <button class="btn-secondary" id="btnCloseOnline">Chiudi</button>
-      <button class="btn-success" id="btnJoinRoom">Unisciti</button>
-    </div>
-    <p id="onlineStatus" style="margin-top:10px; font-size:0.84rem; color:#f1c40f;"></p>
-  </div>
-</div>
-
-<!-- Modale Selettore Jolly -->
-<div class="modal-backdrop" id="jokerModal">
-  <div class="modal">
-    <h2>Scegli lettera per il Jolly</h2>
-    <p>Lo Scarabeo (Jolly) vale 0 punti e può rappresentare qualsiasi lettera.</p>
-    <div class="alpha-grid" id="alphaGrid"></div>
-  </div>
-</div>
-
-<!-- Modale Cambio Tessere -->
-<div class="modal-backdrop" id="swapModal">
-  <div class="modal">
-    <h2>Cambia Tessere</h2>
-    <p>Seleziona le tessere che vuoi rimettere nel sacchetto (passerai il turno).</p>
-    <div class="rack" id="swapRack" style="margin:12px 0;"></div>
-    <div style="display:flex; gap:8px; justify-content:flex-end;">
-      <button class="btn-secondary" id="btnCancelSwap">Annulla</button>
-      <button class="btn-primary" id="btnConfirmSwap">Conferma Cambio</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modale Passa e Gioca -->
-<div class="modal-backdrop" id="privacyModal">
-  <div class="modal" style="text-align:center;">
-    <h2 id="privacyTitle">Turno del Giocatore 2</h2>
-    <p>Passa il dispositivo al giocatore successivo e premi il pulsante per scoprire il leggio.</p>
-    <button class="btn-primary" id="btnRevealTurn">Sono pronto</button>
-  </div>
-</div>
-
-<!-- Modale Definizione Parola -->
-<div class="modal-backdrop" id="defModal">
-  <div class="modal">
-    <h2 id="defWordTitle">Definizione</h2>
-    <div id="defBadgeWrap"></div>
-    <p id="defBody" style="min-height:48px;">Ricerca in corso...</p>
-    <div class="def-links" id="defLinks"></div>
-    <div style="text-align:right; margin-top:14px;">
-      <button class="btn-primary" id="btnCloseDef">Chiudi</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modale Installazione Smartphone -->
-<div class="modal-backdrop" id="installModal">
-  <div class="modal">
-    <h2>Installa Scarabeo su Smartphone</h2>
-    <p id="installGuideText">Per installare l'app a schermo intero:</p>
-    <p><strong>Android (Chrome / Realme / Edge):</strong> tocca il menu <strong>⋮</strong> in alto a destra e seleziona <em>"Installa app"</em> o <em>"Aggiungi a schermata Home"</em>.</p>
-    <p><strong>iPhone / iPad (Safari):</strong> tocca il pulsante <strong>Condividi</strong> (quadrato con freccia) e poi <em>"Aggiungi alla schermata Home"</em>.</p>
-    <div style="text-align:right; margin-top:14px;">
-      <button class="btn-primary" id="btnCloseInstallModal">Ho capito</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modale Regole -->
-<div class="modal-backdrop" id="rulesModal">
-  <div class="modal">
-    <h2>Regole di Scarabeo</h2>
-    <p><strong>1.</strong> La prima parola deve passare per la stella centrale (★).</p>
-    <p><strong>2.</strong> Le parole successive devono collegarsi ad almeno una tessera già presente sul tabellone.</p>
-    <p><strong>3.</strong> Tutte le tessere giocate in un turno devono trovarsi sulla stessa riga o colonna.</p>
-    <p><strong>4.</strong> Bonus: <strong>2L</strong> (doppia lettera), <strong>3L</strong> (tripla lettera), <strong>2P</strong> (doppia parola), <strong>3P</strong> (tripla parola). Usare tutte e 7 le tessere dà <strong>+50 punti</strong> (Scarabeo!).</p>
-    <p><strong>5.</strong> Puoi disattivare la verifica del dizionario dal pannello laterale se vuoi giocare parole libere o regionali.</p>
-    <div style="text-align:right;">
-      <button class="btn-primary" id="btnCloseRules">Ho capito</button>
-    </div>
-  </div>
-</div>
-
-<script>
-// ==================== AUDIO (WEB AUDIO API) ====================
-let audioCtx = null;
-let musicEnabled = false;
-let sfxEnabled = true;
-let musicTimer = null;
-let chordStep = 0;
-
-function ensureAudioCtx() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    audioCtx = new AudioContextClass();
-  }
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
-}
-
-// Melodia di sottofondo morbida (accordi caldi style lo-fi/acustico)
-const AMBIENT_CHORDS = [
-  [261.63, 329.63, 392.00, 493.88], // Cmaj7
-  [220.00, 261.63, 329.63, 392.00], // Am7
-  [174.61, 220.00, 261.63, 329.63], // Fmaj7
-  [196.00, 246.94, 293.66, 392.00]  // G6
-];
-
-function playAmbientChord() {
-  if (!musicEnabled) return;
-  const ctx = ensureAudioCtx();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-  const chord = AMBIENT_CHORDS[chordStep % AMBIENT_CHORDS.length];
-  chordStep++;
-
-  chord.forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = idx === 0 ? "triangle" : "sine";
-    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-
-    gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.018, now + idx * 0.08 + 0.6);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + idx * 0.08);
-    osc.stop(now + 3.9);
-  });
-}
-
-function toggleMusic() {
-  musicEnabled = !musicEnabled;
-  const btn = document.getElementById("btnMusic");
-  if (musicEnabled) {
-    ensureAudioCtx();
-    btn.textContent = "🎵 Musica: On";
-    btn.classList.add("btn-audio-on");
-    playAmbientChord();
-    musicTimer = setInterval(playAmbientChord, 3800);
-  } else {
-    btn.textContent = "🎵 Musica: Off";
-    btn.classList.remove("btn-audio-on");
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-  }
-}
-
-function toggleSfx() {
-  sfxEnabled = !sfxEnabled;
-  const btn = document.getElementById("btnSfx");
-  btn.textContent = sfxEnabled ? "🔔 Suoni: On" : "🔕 Suoni: Off";
-}
-
-// Breve suono quando tocca all'altro giocatore
-function playTurnChime() {
-  if (!sfxEnabled) return;
-  const ctx = ensureAudioCtx();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-  const notes = [523.25, 659.25]; // Do5 -> Mi5 breve e piacevole
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now + i * 0.09);
-
-    gain.gain.setValueAtTime(0.0001, now + i * 0.09);
-    gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.09 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.25);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + i * 0.09);
-    osc.stop(now + i * 0.09 + 0.28);
-  });
-}
-
-// ==================== CONFIGURAZIONE ====================
-const BOARD_SIZE = 15;
-const RACK_SIZE = 7;
-
-const TILE_DIST = [
-  ['A',1,12], ['B',4,4], ['C',1,7], ['D',4,4], ['E',1,12],
-  ['F',4,4],  ['G',4,4], ['H',8,2], ['I',1,12], ['L',2,6],
-  ['M',2,6],  ['N',2,6], ['O',1,12], ['P',3,4], ['Q',10,2],
-  ['R',1,7],  ['S',1,7], ['T',1,7], ['U',4,4], ['V',4,4],
-  ['Z',8,2],  ['?',0,2]
-];
-
-const LETTER_POINTS = {};
-TILE_DIST.forEach(([l, p]) => LETTER_POINTS[l] = p);
-
-const BONUS_MAP = {
-  "0,0":"tw","0,7":"tw","0,14":"tw","7,0":"tw","7,14":"tw","14,0":"tw","14,7":"tw","14,14":"tw",
-  "1,1":"dw","2,2":"dw","3,3":"dw","4,4":"dw","1,13":"dw","2,12":"dw","3,11":"dw","4,10":"dw",
-  "13,1":"dw","12,2":"dw","11,3":"dw","10,4":"dw","13,13":"dw","12,12":"dw","11,11":"dw","10,10":"dw",
-  "1,5":"tl","1,9":"tl","5,1":"tl","5,5":"tl","5,9":"tl","5,13":"tl",
-  "9,1":"tl","9,5":"tl","9,9":"tl","9,13":"tl","13,5":"tl","13,9":"tl",
-  "0,3":"dl","0,11":"dl","2,6":"dl","2,8":"dl","3,0":"dl","3,7":"dl","3,14":"dl",
-  "6,2":"dl","6,6":"dl","6,8":"dl","6,12":"dl","7,3":"dl","7,11":"dl",
-  "8,2":"dl","8,6":"dl","8,8":"dl","8,12":"dl","11,0":"dl","11,7":"dl","11,14":"dl",
-  "12,6":"dl","12,8":"dl","14,3":"dl","14,11":"dl",
-  "7,7":"center"
-};
-
-const PROVINCE_SIGLE = new Set(["AG", "AL", "AN", "AO", "AP", "AQ", "AR", "AT", "AV", "BA", "BG", "BI", "BL", "BN", "BO", "BR", "BS", "BT", "BZ", "CA", "CB", "CE", "CH", "CL", "CN", "CO", "CR", "CS", "CT", "CZ", "EN", "FC", "FE", "FG", "FI", "FM", "FR", "GE", "GO", "GR", "IM", "IS", "KR", "LC", "LE", "LI", "LO", "LT", "LU", "MB", "MC", "ME", "MI", "MN", "MO", "MS", "MT", "NA", "NO", "NU", "OR", "PA", "PC", "PD", "PE", "PG", "PI", "PN", "PO", "PR", "PT", "PU", "PV", "PZ", "RA", "RC", "RE", "RG", "RI", "RM", "RN", "RO", "SA", "SI", "SO", "SP", "SR", "SS", "SU", "SV", "TA", "TE", "TN", "TO", "TP", "TR", "TS", "TV", "UD", "VA", "VB", "VC", "VE", "VI", "VR", "VT", "VV"]);
-const PROVINCE_INFO = {"AG": "Agrigento (Sicilia)", "AL": "Alessandria (Piemonte)", "AN": "Ancona (Marche)", "AO": "Aosta (Valle d'Aosta)", "AP": "Ascoli Piceno (Marche)", "AQ": "L'Aquila (Abruzzo)", "AR": "Arezzo (Toscana)", "AT": "Asti (Piemonte)", "AV": "Avellino (Campania)", "BA": "Bari (Puglia)", "BG": "Bergamo (Lombardia)", "BI": "Biella (Piemonte)", "BL": "Belluno (Veneto)", "BN": "Benevento (Campania)", "BO": "Bologna (Emilia-Romagna)", "BR": "Brindisi (Puglia)", "BS": "Brescia (Lombardia)", "BT": "Barletta-Andria-Trani (Puglia)", "BZ": "Bolzano (Trentino-Alto Adige)", "CA": "Cagliari (Sardegna)", "CB": "Campobasso (Molise)", "CE": "Caserta (Campania)", "CH": "Chieti (Abruzzo)", "CL": "Caltanissetta (Sicilia)", "CN": "Cuneo (Piemonte)", "CO": "Como (Lombardia)", "CR": "Cremona (Lombardia)", "CS": "Cosenza (Calabria)", "CT": "Catania (Sicilia)", "CZ": "Catanzaro (Calabria)", "EN": "Enna (Sicilia)", "FC": "Forlì-Cesena (Emilia-Romagna)", "FE": "Ferrara (Emilia-Romagna)", "FG": "Foggia (Puglia)", "FI": "Firenze (Toscana)", "FM": "Fermo (Marche)", "FR": "Frosinone (Lazio)", "GE": "Genova (Liguria)", "GO": "Gorizia (Friuli-Venezia Giulia)", "GR": "Grosseto (Toscana)", "IM": "Imperia (Liguria)", "IS": "Isernia (Molise)", "KR": "Crotone (Calabria)", "LC": "Lecco (Lombardia)", "LE": "Lecce (Puglia)", "LI": "Livorno (Toscana)", "LO": "Lodi (Lombardia)", "LT": "Latina (Lazio)", "LU": "Lucca (Toscana)", "MB": "Monza e della Brianza (Lombardia)", "MC": "Macerata (Marche)", "ME": "Messina (Sicilia)", "MI": "Milano (Lombardia)", "MN": "Mantova (Lombardia)", "MO": "Modena (Emilia-Romagna)", "MS": "Massa-Carrara (Toscana)", "MT": "Matera (Basilicata)", "NA": "Napoli (Campania)", "NO": "Novara (Piemonte)", "NU": "Nuoro (Sardegna)", "OR": "Oristano (Sardegna)", "PA": "Palermo (Sicilia)", "PC": "Piacenza (Emilia-Romagna)", "PD": "Padova (Veneto)", "PE": "Pescara (Abruzzo)", "PG": "Perugia (Umbria)", "PI": "Pisa (Toscana)", "PN": "Pordenone (Friuli-Venezia Giulia)", "PO": "Prato (Toscana)", "PR": "Parma (Emilia-Romagna)", "PT": "Pistoia (Toscana)", "PU": "Pesaro e Urbino (Marche)", "PV": "Pavia (Lombardia)", "PZ": "Potenza (Basilicata)", "RA": "Ravenna (Emilia-Romagna)", "RC": "Reggio Calabria (Calabria)", "RE": "Reggio Emilia (Emilia-Romagna)", "RG": "Ragusa (Sicilia)", "RI": "Rieti (Lazio)", "RM": "Roma (Lazio)", "RN": "Rimini (Emilia-Romagna)", "RO": "Rovigo (Veneto)", "SA": "Salerno (Campania)", "SI": "Siena (Toscana)", "SO": "Sondrio (Lombardia)", "SP": "La Spezia (Liguria)", "SR": "Siracusa (Sicilia)", "SS": "Sassari (Sardegna)", "SU": "Sud Sardegna (Sardegna)", "SV": "Savona (Liguria)", "TA": "Taranto (Puglia)", "TE": "Teramo (Abruzzo)", "TN": "Trento (Trentino-Alto Adige)", "TO": "Torino (Piemonte)", "TP": "Trapani (Sicilia)", "TR": "Terni (Umbria)", "TS": "Trieste (Friuli-Venezia Giulia)", "TV": "Treviso (Veneto)", "UD": "Udine (Friuli-Venezia Giulia)", "VA": "Varese (Lombardia)", "VB": "Verbano-Cusio-Ossola (Piemonte)", "VC": "Vercelli (Piemonte)", "VE": "Venezia (Veneto)", "VI": "Vicenza (Veneto)", "VR": "Verona (Veneto)", "VT": "Viterbo (Lazio)", "VV": "Vibo Valentia (Calabria)"};
-const IT_WORDS = new Set();
-let AI_WORD_LIST = [];
-
-// ==================== STATO DI GIOCO ====================
-let state = {
-  board: [],
-  bag: [],
-  players: [
-    { name: "Tu", score: 0, rack: [] },
-    { name: "Computer", score: 0, rack: [] }
-  ],
-  turn: 0,
-  mode: "ai_easy",
-  placedThisTurn: [],
-  selectedRackIdx: null,
-  history: [],
-  passStreak: 0,
-  gameOver: false,
-  isFirstMove: true
-};
-
-let swapSelected = new Set();
-let pendingJokerCallback = null;
-let peer = null;
-let conn = null;
-let myPlayerIndex = 0;
-
-// ==================== INIZIALIZZAZIONE ====================
-function createBag() {
-  const bag = [];
-  TILE_DIST.forEach(([letter, pts, count]) => {
-    for (let i = 0; i < count; i++) {
-      bag.push({ letter, points: pts, isJoker: letter === '?' });
-    }
-  });
-  for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
-  return bag;
-}
-
-function drawTiles(player, count) {
-  while (player.rack.length < RACK_SIZE && count > 0 && state.bag.length > 0) {
-    player.rack.push(state.bag.pop());
-    count--;
-  }
-}
-
-function initGame(mode, playerNames = null) {
-  state.mode = mode;
-  state.board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
-  state.bag = createBag();
-  state.placedThisTurn = [];
-  state.selectedRackIdx = null;
-  state.history = [];
-  state.passStreak = 0;
-  state.gameOver = false;
-  state.isFirstMove = true;
-  state.turn = 0;
-
-  let p1 = "Tu", p2 = "Computer";
-  if (mode === "local") { p1 = "Giocatore 1"; p2 = "Giocatore 2"; }
-  else if (mode === "online_host") { p1 = "Tu (Host)"; p2 = "Avversario"; myPlayerIndex = 0; }
-  else if (mode === "online_guest") { p1 = "Host"; p2 = "Tu (Ospite)"; myPlayerIndex = 1; }
-  if (playerNames) { p1 = playerNames[0]; p2 = playerNames[1]; }
-
-  state.players = [
-    { name: p1, score: 0, rack: [] },
-    { name: p2, score: 0, rack: [] }
-  ];
-
-  drawTiles(state.players[0], RACK_SIZE);
-  drawTiles(state.players[1], RACK_SIZE);
-
-  renderAll();
-  setStatus(mode === "online_guest" ? "In attesa della prima mossa dell'Host..." : `Tocca a ${state.players[state.turn].name}!`);
-
-  if (mode === "online_host" && conn && conn.open) {
-    sendOnlineState("SYNC_START");
-  }
-}
-
-const SAVE_GAME_KEY = "scarabeo_saved_game_v2";
-const SAVE_NAME_KEY = "scarabeo_saved_game_name";
-
-function snapshotStateForSave() {
-  // Include any tiles placed on board during current turn so nothing is lost on close
-  const boardCopy = state.board.map(row => row.map(cell => cell ? { ...cell, locked: true } : null));
-  const playersCopy = state.players.map(p => ({
-    name: p.name,
-    score: p.score,
-    rack: p.rack.map(t => ({ ...t }))
-  }));
-  return {
-    board: boardCopy,
-    bag: state.bag.map(t => ({ ...t })),
-    players: playersCopy,
-    turn: state.turn,
-    mode: state.mode,
-    history: state.history.slice(),
-    passStreak: state.passStreak,
-    gameOver: state.gameOver,
-    isFirstMove: state.isFirstMove
-  };
-}
-
-function saveGameState() {
-  if (state.mode.startsWith("online_") || state.gameOver) return;
-  try {
-    const payload = JSON.stringify({ savedAt: Date.now(), state: snapshotStateForSave() });
-    localStorage.setItem(SAVE_GAME_KEY, payload);
-    try { sessionStorage.setItem(SAVE_GAME_KEY, payload); } catch (e) {}
-    try { window.name = SAVE_NAME_KEY + ":" + payload; } catch (e) {}
-  } catch (e) {}
-}
-
-function clearSavedGame() {
-  try { localStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
-  try { sessionStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
-  try {
-    if (window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) window.name = "";
-  } catch (e) {}
-}
-
-function loadSavedGame() {
-  try {
-    let raw = localStorage.getItem(SAVE_GAME_KEY);
-    if (!raw) {
-      try { raw = sessionStorage.getItem(SAVE_GAME_KEY); } catch (e) {}
-    }
-    if (!raw && window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) {
-      raw = window.name.slice((SAVE_NAME_KEY + ":").length);
-    }
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.state || parsed.state.gameOver) return null;
-    if (!Array.isArray(parsed.state.board) || parsed.state.board.length !== BOARD_SIZE) return null;
-    return parsed;
-  } catch (e) {
-    return null;
-  }
-}
-
-function resumeSavedGame(saved, triggerAiIfNeeded = true) {
-  const s = saved.state;
-  state.board = s.board;
-  state.bag = s.bag;
-  state.players = s.players;
-  state.turn = s.turn;
-  state.mode = s.mode;
-  state.placedThisTurn = [];
-  state.selectedRackIdx = null;
-  state.history = s.history || [];
-  state.passStreak = s.passStreak || 0;
-  state.gameOver = false;
-  state.isFirstMove = Boolean(s.isFirstMove);
-
-  renderAll();
-  setStatus(`Partita ripresa! Tocca a ${state.players[state.turn].name}.`);
-  if (triggerAiIfNeeded && state.mode.startsWith("ai_") && state.turn === 1) {
-    setTimeout(aiPlay, 700);
-  }
-}
-
-  saveGameState();
-
-// ==================== RENDERING ====================
-function renderAll() {
-  renderBoard();
-  renderRack();
-  renderSidebar();
-  updateScorePreview();
-  updateControls();
-}
-
-function renderBoard() {
-  const boardEl = document.getElementById("board");
-  boardEl.innerHTML = "";
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      const cell = document.createElement("div");
-      const bonus = BONUS_MAP[`${r},${c}`];
-      cell.className = "cell" + (bonus ? ` ${bonus}` : "");
-      cell.dataset.r = r;
-      cell.dataset.c = c;
-
-      const tile = state.board[r][c];
-      if (tile) {
-        const tEl = createTileElement(tile, tile.locked ? "locked" : "temp");
-        if (tile.isJoker) tEl.classList.add("joker-set");
-        if (!tile.locked) {
-          tEl.addEventListener("click", (e) => {
-            e.stopPropagation();
-            recallSingleTile(r, c);
-          });
-        }
-        cell.appendChild(tEl);
-      } else {
-        if (bonus === "tw") cell.textContent = "3P";
-        else if (bonus === "dw") cell.textContent = "2P";
-        else if (bonus === "tl") cell.textContent = "3L";
-        else if (bonus === "dl") cell.textContent = "2L";
-        else if (bonus === "center") cell.textContent = "★";
+    function renderDiagnostics() {
+      const diagSig = $('diagSignaling'), diagIce = $('diagIce'), diagTrack = $('diagTrack'), diagErr = $('diagError');
+      if (diagSig) diagSig.textContent = ws ? `${wsStatusEl.textContent.replace('WebSocket: ', '')} (${peers.size} peer)` : 'disconnesso';
+      if (diagIce) diagIce.textContent = `${lastIceState} / ${lastConnState}`;
+      if (diagTrack) {
+        const tr = localStream && localStream.getVideoTracks()[0];
+        diagTrack.textContent = tr ? `${tr.readyState}${tr.muted ? ' (muted)' : ''}` : ($('role').value === 'receiver' ? 'monitor' : 'nessuno');
       }
-
-      cell.addEventListener("click", () => handleCellClick(r, c));
-      cell.addEventListener("dragover", (e) => {
-        if (!state.board[r][c]) {
-          e.preventDefault();
-          cell.classList.add("drag-over");
-        }
-      });
-      cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
-      cell.addEventListener("drop", (e) => {
-        e.preventDefault();
-        cell.classList.remove("drag-over");
-        const idx = e.dataTransfer.getData("text/plain");
-        if (idx !== "") placeTileFromRack(parseInt(idx, 10), r, c);
-      });
-
-      boardEl.appendChild(cell);
+      if (diagErr) diagErr.textContent = lastErrorMsg;
     }
-  }
-}
 
-function createTileElement(tile, extraClass = "") {
-  const el = document.createElement("div");
-  el.className = `tile ${extraClass}`.trim();
-  const displayLetter = tile.letter === "?" ? "🐞" : tile.letter;
-  el.innerHTML = `${displayLetter}<span class="pts">${tile.points}</span>`;
-  return el;
-}
+    const setStatus = (msg) => { statusEl.textContent = 'Stato: ' + msg; renderDiagnostics(); };
+    const setWsStatus = (msg) => { wsStatusEl.textContent = 'WebSocket: ' + msg; renderDiagnostics(); };
+    const recordError = (msg) => { lastErrorMsg = String(msg || 'errore sconosciuto'); renderDiagnostics(); };
 
-function isMyTurn() {
-  if (state.gameOver) return false;
-  if (state.mode.startsWith("ai_")) return state.turn === 0;
-  if (state.mode === "local") return true;
-  if (state.mode.startsWith("online_")) return state.turn === myPlayerIndex;
-  return true;
-}
+    const params = new URLSearchParams(location.search);
+    $('wsUrl').value = params.get('ws') || localStorage.getItem('camlink_ws') || 'wss://camlink-server-d5yl.onrender.com';
+    $('roomId').value = params.get('room') || localStorage.getItem('camlink_room') || 'casa1';
+    if (params.get('role') === 'receiver' || params.get('role') === 'sender') $('role').value = params.get('role');
+    if (localStorage.getItem('camlink_quality')) $('qualityMode').value = localStorage.getItem('camlink_quality');
 
-function renderRack() {
-  const rackEl = document.getElementById("rack");
-  rackEl.innerHTML = "";
-  const activePlayer = state.mode.startsWith("online_") ? state.players[myPlayerIndex] : state.players[state.turn];
-
-  if (state.mode.startsWith("ai_") && state.turn === 1) {
-    rackEl.innerHTML = `<div style="opacity:0.75; font-size:0.9rem;">Il Computer sta pensando...</div>`;
-    return;
-  }
-
-  activePlayer.rack.forEach((tile, idx) => {
-    const tEl = createTileElement(tile, idx === state.selectedRackIdx ? "selected" : "");
-    tEl.draggable = isMyTurn();
-    tEl.addEventListener("dragstart", (e) => {
-      if (!isMyTurn()) { e.preventDefault(); return; }
-      e.dataTransfer.setData("text/plain", idx.toString());
-      state.selectedRackIdx = idx;
-    });
-    tEl.addEventListener("click", () => {
-      if (!isMyTurn()) return;
-      state.selectedRackIdx = (state.selectedRackIdx === idx) ? null : idx;
-      renderRack();
-    });
-    rackEl.appendChild(tEl);
-  });
-}
-
-function renderSidebar() {
-  const list = document.getElementById("playersList");
-  list.innerHTML = "";
-  state.players.forEach((p, idx) => {
-    const row = document.createElement("div");
-    row.className = "player-row" + (idx === state.turn && !state.gameOver ? " active" : "");
-    row.innerHTML = `
-      <div class="player-name">${idx === state.turn && !state.gameOver ? "▶ " : ""}${p.name}</div>
-      <div class="player-score">${p.score}</div>
-    `;
-    list.appendChild(row);
-  });
-
-  document.getElementById("bagCount").textContent = state.bag.length;
-  const badgeMap = {
-    ai_easy: "vs AI (Facile)", ai_med: "vs AI (Medio)",
-    ai_hard: "vs AI (Difficile)", ai_god: "vs AI (Divinità)",
-    local: "Locale", online_host: "Online (Host)", online_guest: "Online (Ospite)"
-  };
-  document.getElementById("modeBadge").textContent = badgeMap[state.mode] || "";
-
-  const histEl = document.getElementById("historyList");
-  if (state.history.length === 0) {
-    histEl.innerHTML = `<div style="opacity:0.6;">Nessuna mossa ancora.</div>`;
-  } else {
-    histEl.innerHTML = state.history.slice().reverse().map(h => {
-      const isSpecial = h.words === "Passo" || h.words.startsWith("Cambio (");
-      const wordsHtml = isSpecial
-        ? h.words
-        : h.words.split(",").map(w => {
-            const clean = w.trim();
-            return `<button class="def-chip" type="button" onclick="openWordDefinition('${clean}')" title="Vedi definizione di ${clean}">📖 ${clean}</button>`;
-          }).join(" ");
-      return `
-      <div class="history-item">
-        <span><strong>${h.player}</strong>: ${wordsHtml}</span>
-        <span style="color:var(--accent); font-weight:700; white-space:nowrap;">+${h.points}</span>
-      </div>`;
-    }).join("");
-  }
-}
-
-function updateScorePreview() {
-  const box = document.getElementById("scorePreview");
-  const textEl = document.getElementById("previewText");
-  const ptsEl = document.getElementById("previewPts");
-
-  if (!isMyTurn() || state.placedThisTurn.length === 0) {
-    box.className = "score-preview";
-    return;
-  }
-
-  const checkDict = document.getElementById("strictDict").checked;
-  const res = evaluateMove(state.placedThisTurn, state.board, checkDict);
-
-  if (res.valid) {
-    const wordsText = res.words.map(w => `${w.word} (${w.score})`).join(" + ");
-    const bonus = res.scarabeoBonus ? " + SCARABEO (50)" : "";
-    box.className = "score-preview show valid";
-    textEl.textContent = `Anteprima: ${wordsText}${bonus}`;
-    ptsEl.textContent = `+${res.totalScore} pt`;
-  } else {
-    box.className = "score-preview show invalid";
-    textEl.textContent = res.error;
-    ptsEl.textContent = "—";
-  }
-}
-
-function updateControls() {
-  const myTurn = isMyTurn();
-  document.getElementById("btnPlay").disabled = !myTurn || state.placedThisTurn.length === 0;
-  document.getElementById("btnRecall").disabled = !myTurn || state.placedThisTurn.length === 0;
-  document.getElementById("btnShuffle").disabled = !myTurn;
-  document.getElementById("btnSwap").disabled = !myTurn || state.bag.length < 7;
-  document.getElementById("btnPass").disabled = !myTurn;
-}
-
-function setStatus(msg) {
-  document.getElementById("statusMsg").textContent = msg;
-}
-
-// ==================== INTERAZIONE TESSERE ====================
-function handleCellClick(r, c) {
-  if (!isMyTurn()) return;
-  if (state.board[r][c]) return;
-  if (state.selectedRackIdx !== null) {
-    placeTileFromRack(state.selectedRackIdx, r, c);
-  }
-}
-
-function placeTileFromRack(rackIdx, r, c) {
-  if (state.board[r][c]) return;
-  const player = state.players[state.turn];
-  const tile = player.rack[rackIdx];
-  if (!tile) return;
-
-  const finalize = (chosenLetter) => {
-    player.rack.splice(rackIdx, 1);
-    const placed = {
-      letter: chosenLetter,
-      points: tile.points,
-      isJoker: tile.isJoker,
-      locked: false
-    };
-    state.board[r][c] = placed;
-    state.placedThisTurn.push({ r, c, tile: placed });
-    state.selectedRackIdx = null;
-    saveGameState();
-    renderAll();
-  };
-
-  if (tile.isJoker) {
-    openJokerModal((letter) => finalize(letter));
-  } else {
-    finalize(tile.letter);
-  }
-}
-
-function recallSingleTile(r, c) {
-  const idx = state.placedThisTurn.findIndex(p => p.r === r && p.c === c);
-  if (idx === -1) return;
-  const [removed] = state.placedThisTurn.splice(idx, 1);
-  state.board[r][c] = null;
-  state.players[state.turn].rack.push({
-    letter: removed.tile.isJoker ? "?" : removed.tile.letter,
-    points: removed.tile.points,
-    isJoker: removed.tile.isJoker
-  });
-  saveGameState();
-  renderAll();
-}
-
-function recallAllTiles() {
-  const player = state.players[state.turn];
-  state.placedThisTurn.forEach(({ r, c, tile }) => {
-    state.board[r][c] = null;
-    player.rack.push({
-      letter: tile.isJoker ? "?" : tile.letter,
-      points: tile.points,
-      isJoker: tile.isJoker
-    });
-  });
-  state.placedThisTurn = [];
-  state.selectedRackIdx = null;
-  saveGameState();
-  renderAll();
-}
-
-function shuffleRack() {
-  const rack = state.players[state.turn].rack;
-  for (let i = rack.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [rack[i], rack[j]] = [rack[j], rack[i]];
-  }
-  state.selectedRackIdx = null;
-  renderRack();
-}
-
-// ==================== VALIDAZIONE E PUNTEGGIO ====================
-function evaluateMove(placed, board, checkDict) {
-  if (placed.length === 0) return { valid: false, error: "Posiziona almeno una tessera." };
-
-  const rows = placed.map(p => p.r);
-  const cols = placed.map(p => p.c);
-  const sameRow = rows.every(r => r === rows[0]);
-  const sameCol = cols.every(c => c === cols[0]);
-  if (!sameRow && !sameCol) return { valid: false, error: "Le tessere devono essere sulla stessa riga o colonna." };
-
-  const isHorizontal = sameRow;
-  const placedSet = new Set(placed.map(p => `${p.r},${p.c}`));
-
-  if (isHorizontal) {
-    const r = rows[0];
-    const minC = Math.min(...cols), maxC = Math.max(...cols);
-    for (let c = minC; c <= maxC; c++) {
-      if (!board[r][c]) return { valid: false, error: "La parola non può avere spazi vuoti in mezzo." };
+    function syncRoleVisibility() {
+      const isSender = $('role').value === 'sender';
+      document.querySelectorAll('.sender-only').forEach((el) => { el.style.display = isSender ? '' : 'none'; });
+      updateResolutionBadge();
+      renderDiagnostics();
     }
-  } else {
-    const c = cols[0];
-    const minR = Math.min(...rows), maxR = Math.max(...rows);
-    for (let r = minR; r <= maxR; r++) {
-      if (!board[r][c]) return { valid: false, error: "La parola non può avere spazi vuoti in mezzo." };
-    }
-  }
+    syncRoleVisibility();
 
-  if (state.isFirstMove) {
-    if (!placedSet.has("7,7")) {
-      return { valid: false, error: "La prima parola deve passare per la stella centrale (★)." };
+    function buildMonitorLink() {
+      const base = `${location.origin}${location.pathname}`;
+      const wsUrl = encodeURIComponent($('wsUrl').value.trim() || 'wss://camlink-server-d5yl.onrender.com');
+      const room = encodeURIComponent($('roomId').value.trim() || 'casa1');
+      return `${base}?ws=${wsUrl}&room=${room}&role=receiver`;
     }
-  } else {
-    let touchesLocked = false;
-    for (const p of placed) {
-      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
-      for (const [dr, dc] of dirs) {
-        const nr = p.r + dr, nc = p.c + dc;
-        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-          if (board[nr][nc] && board[nr][nc].locked) touchesLocked = true;
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+      try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) {}
+    }
+    async function releaseWakeLock() {
+      if (!wakeLock) return;
+      try { await wakeLock.release(); } catch (_) {}
+      wakeLock = null;
+    }
+    async function enterBlackout() {
+      await requestWakeLock();
+      blackout.style.display = 'flex';
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch (_) {} }
+    }
+    async function exitBlackout() {
+      blackout.style.display = 'none';
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (_) {} }
+    }
+
+    async function refreshCameraDevices(activeDeviceId = '') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === 'videoinput');
+        const prev = activeDeviceId || cameraDevice.value;
+        cameraDevice.innerHTML = '<option value="">Auto lente</option>';
+        cams.forEach((cam, idx) => {
+          const opt = document.createElement('option');
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || `Camera ${idx + 1}`;
+          cameraDevice.appendChild(opt);
+        });
+        if (prev && cams.some((c) => c.deviceId === prev)) cameraDevice.value = prev;
+      } catch (_) {}
+    }
+
+    function getQualityConfig() {
+      const mode = $('qualityMode').value, preset = $('preset').value;
+      const bitrateTable = { motion: { max: 2_600_000, '1080': 1_500_000, '4:3': 1_500_000, '720': 900_000 }, detail: { max: 5_000_000, '1080': 2_800_000, '4:3': 2_800_000, '720': 1_500_000 } };
+      return { mode, preset, maxBitrate: (bitrateTable[mode] && bitrateTable[mode][preset]) || 1_500_000, maxFramerate: mode === 'motion' ? (preset === '720' ? 30 : 30) : 30, degradationPreference: mode === 'motion' ? 'maintain-framerate' : 'maintain-resolution' };
+    }
+
+    function buildVideoSourceConstraint() {
+      return cameraDevice.value ? { deviceId: { exact: cameraDevice.value } } : { facingMode: { ideal: $('facing').value } };
+    }
+
+    function getCandidateConstraintsList() {
+      const { preset, maxFramerate } = getQualityConfig();
+      const source = buildVideoSourceConstraint();
+      if (preset === '4:3') return [
+        { label: '4:3 grandangolo', audio: false, video: { ...source, aspectRatio: { ideal: 4/3 }, width: { ideal: 1600 }, height: { ideal: 1200 }, frameRate: { ideal: 30, max: 30 } } },
+        { label: '16:9 fallback', audio: false, video: { ...source, aspectRatio: { ideal: 16/9 }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
+        { label: 'any camera', audio: false, video: true }
+      ];
+      const profiles = { max: { width: 3840, height: 2160 }, '1080': { width: 1920, height: 1080 }, '720': { width: 1280, height: 720 } };
+      const chosen = profiles[preset] || profiles['1080'];
+      return [
+        { label: `${preset} (16:9)`, audio: false, video: { ...source, aspectRatio: { ideal: 16/9 }, width: { ideal: chosen.width }, height: { ideal: chosen.height }, frameRate: { ideal: maxFramerate, max: maxFramerate } } },
+        { label: '720p base', audio: false, video: { ...source, width: { ideal: 1280 }, height: { ideal: 720 } } },
+        { label: 'any camera', audio: false, video: true }
+      ];
+    }
+
+    function formatMediaError(err) {
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'Permesso fotocamera negato.';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'Nessuna fotocamera trovata.';
+      if (name === 'NotReadableError' || name === 'TrackStartError') return 'Fotocamera occupata da un’altra app.';
+      return (err && err.message) || 'Errore accesso fotocamera.';
+    }
+
+    async function acquireCameraWithFallback() {
+      let lastError = null;
+      for (const c of getCandidateConstraintsList()) {
+        try { return { stream: await navigator.mediaDevices.getUserMedia({ audio: c.audio, video: c.video }), used: c.label }; }
+        catch (err) {
+          lastError = err;
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'NotFoundError')) throw err;
         }
       }
+      throw lastError || new Error('Impossibile accedere alla fotocamera');
     }
-    if (!touchesLocked) return { valid: false, error: "La nuova parola deve collegarsi a una tessera esistente." };
-  }
 
-  const words = [];
-  const collectWord = (r, c, dr, dc) => {
-    while (r - dr >= 0 && r - dr < BOARD_SIZE && c - dc >= 0 && c - dc < BOARD_SIZE && board[r - dr][c - dc]) {
-      r -= dr; c -= dc;
+    function stopStreamTracks(stream) {
+      if (!stream) return;
+      stream.getTracks().forEach((t) => { t.onended = null; t.onmute = null; try { t.stop(); } catch (_) {} });
     }
-    let word = "";
-    let wordScore = 0;
-    let wordMult = 1;
-    let cells = [];
-    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c]) {
-      const t = board[r][c];
-      word += t.letter;
-      let lp = t.points;
-      if (placedSet.has(`${r},${c}`)) {
-        const b = BONUS_MAP[`${r},${c}`];
-        if (b === "dl") lp *= 2;
-        else if (b === "tl") lp *= 3;
-        else if (b === "dw" || b === "center") wordMult *= 2;
-        else if (b === "tw") wordMult *= 3;
-      }
-      wordScore += lp;
-      cells.push(`${r},${c}`);
-      r += dr; c += dc;
+
+    function bindTrackLifecycle(track) {
+      if (!track) return;
+      track.onmute = () => { renderDiagnostics(); if ($('role').value === 'sender') setStatus('camera in pausa'); };
+      track.onended = () => {
+        renderDiagnostics();
+        if ($('role').value === 'sender') { recordError('Traccia fotocamera terminata'); setStatus('traccia terminata'); }
+      };
     }
-    if (word.length > 1) return { word, score: wordScore * wordMult, key: cells.join("|") };
-    return null;
-  };
 
-  const seenKeys = new Set();
-  for (const p of placed) {
-    const h = collectWord(p.r, p.c, 0, 1);
-    if (h && !seenKeys.has(h.key)) { seenKeys.add(h.key); words.push(h); }
-    const v = collectWord(p.r, p.c, 1, 0);
-    if (v && !seenKeys.has(v.key)) { seenKeys.add(v.key); words.push(v); }
-  }
-
-  if (words.length === 0) return { valid: false, error: "Devi formare una parola di almeno 2 lettere." };
-
-  if (checkDict) {
-    if (IT_WORDS.size === 0) {
-      return { valid: false, error: "Dizionario non caricato! Aggiungi dizionario_it.txt oppure caricalo dal pannello laterale." };
+    function configureZoomControls(track) {
+      zoomCaps = null; zoomRange.disabled = true; btnZoomMin.disabled = true; zoomLabel.textContent = 'N/D';
+      if (!track || typeof track.getCapabilities !== 'function') return;
+      const caps = track.getCapabilities();
+      if (!caps || !caps.zoom) return;
+      zoomCaps = caps.zoom;
+      const min = Number(zoomCaps.min ?? 1), max = Number(zoomCaps.max ?? min), step = Number(zoomCaps.step || 0.1);
+      const settings = typeof track.getSettings === 'function' ? track.getSettings() : {};
+      const current = Number(settings.zoom ?? min);
+      zoomRange.min = String(min); zoomRange.max = String(max); zoomRange.step = String(step > 0 ? step : 0.1);
+      zoomRange.value = String(Math.min(max, Math.max(min, current)));
+      zoomRange.disabled = max <= min; btnZoomMin.disabled = max <= min;
+      zoomLabel.textContent = `${Number(zoomRange.value).toFixed(1)}× (min ${min.toFixed(1)}×)`;
     }
-    for (const w of words) {
-      const normWord = normalizeDictWord(w.word);
-      if (!IT_WORDS.has(w.word) && !IT_WORDS.has(normWord) && !PROVINCE_SIGLE.has(normWord)) {
-        return { valid: false, error: `La parola "${w.word}" non è nel dizionario caricato.` };
-      }
+
+    async function applyZoomValue(value) {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track || !zoomCaps || typeof track.applyConstraints !== 'function') return;
+      const min = Number(zoomCaps.min ?? 1), max = Number(zoomCaps.max ?? min), clamped = Math.min(max, Math.max(min, Number(value)));
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+        const actual = typeof track.getSettings === 'function' ? Number(track.getSettings().zoom ?? clamped) : clamped;
+        zoomRange.value = String(actual); zoomLabel.textContent = `${actual.toFixed(1)}× (min ${min.toFixed(1)}×)`;
+      } catch (_) {}
     }
-  }
 
-  let totalScore = words.reduce((s, w) => s + w.score, 0);
-  const scarabeoBonus = placed.length === RACK_SIZE;
-  if (scarabeoBonus) totalScore += 50;
+    function sendQualityMode() { if ($('role').value === 'sender') sendSignal({ type: 'quality-mode', mode: $('qualityMode').value }); }
 
-  return { valid: true, words, totalScore, scarabeoBonus };
-}
-
-function playMove() {
-  const checkDict = document.getElementById("strictDict").checked;
-  const res = evaluateMove(state.placedThisTurn, state.board, checkDict);
-  if (!res.valid) {
-    setStatus(res.error);
-    return;
-  }
-
-  const player = state.players[state.turn];
-  state.placedThisTurn.forEach(({ r, c }) => { state.board[r][c].locked = true; });
-  player.score += res.totalScore;
-  state.isFirstMove = false;
-  state.passStreak = 0;
-
-  const wordsText = res.words.map(w => w.word).join(", ");
-  state.history.push({ player: player.name, words: wordsText, points: res.totalScore });
-
-  drawTiles(player, RACK_SIZE - player.rack.length);
-  const bonusMsg = res.scarabeoBonus ? " 🎉 SCARABEO (+50)!" : "";
-  setStatus(`${player.name} ha giocato ${wordsText} (+${res.totalScore} punti)${bonusMsg}`);
-
-  state.placedThisTurn = [];
-  state.selectedRackIdx = null;
-
-  if (player.rack.length === 0 && state.bag.length === 0) {
-    endGame();
-    return;
-  }
-
-  saveGameState();
-  nextTurn();
-}
-
-function passTurn() {
-  if (state.placedThisTurn.length > 0) recallAllTiles();
-  const player = state.players[state.turn];
-  state.passStreak++;
-  state.history.push({ player: player.name, words: "Passo", points: 0 });
-  setStatus(`${player.name} ha passato il turno.`);
-  if (state.passStreak >= 4) { endGame(); return; }
-  saveGameState();
-  nextTurn();
-}
-
-function nextTurn() {
-  state.turn = (state.turn + 1) % 2;
-  saveGameState();
-  playTurnChime();
-  renderAll();
-
-  if (state.mode.startsWith("online_") && conn && conn.open) {
-    sendOnlineState("MOVE");
-  }
-
-  if (state.gameOver) return;
-
-  if (state.mode === "local") {
-    document.getElementById("privacyTitle").textContent = `Turno di ${state.players[state.turn].name}`;
-    document.getElementById("privacyModal").classList.add("open");
-  } else if (state.mode.startsWith("ai_") && state.turn === 1) {
-    setTimeout(aiPlay, 700);
-  }
-}
-
-function endGame() {
-  state.gameOver = true;
-  state.players.forEach(p => {
-    const rem = p.rack.reduce((s, t) => s + t.points, 0);
-    p.score = Math.max(0, p.score - rem);
-  });
-  const [p1, p2] = state.players;
-  let winner = "Pareggio!";
-  if (p1.score > p2.score) winner = `Vince ${p1.name}!`;
-  else if (p2.score > p1.score) winner = `Vince ${p2.name}!`;
-  clearSavedGame();
-  setStatus(`Partita terminata! ${winner} (${p1.score} - ${p2.score})`);
-  renderAll();
-  if (state.mode.startsWith("online_") && conn && conn.open) sendOnlineState("END");
-}
-
-// ==================== AI (COMPUTER) ====================
-function aiPlay() {
-  if (state.gameOver) return;
-  const ai = state.players[1];
-  const diff = state.mode;
-  const isMed = diff === "ai_med";
-  const isHard = diff === "ai_hard";
-  const isGod = diff === "ai_god";
-
-  const canBuild = (word, rack, extraLetter = null) => {
-    const counts = {};
-    let jokers = 0;
-    rack.forEach(t => {
-      if (t.isJoker) jokers++;
-      else counts[t.letter] = (counts[t.letter] || 0) + 1;
-    });
-    if (extraLetter) counts[extraLetter] = (counts[extraLetter] || 0) + 1;
-
-    const used = [];
-    for (const ch of word) {
-      if (counts[ch] > 0) {
-        counts[ch]--;
-        used.push({ ch, isJoker: false });
-      } else if (jokers > 0) {
-        jokers--;
-        used.push({ ch, isJoker: true });
-      } else {
-        return null;
-      }
-    }
-    return used;
-  };
-
-  let bestMove = null;
-  const basePool = AI_WORD_LIST;
-  const wordList = isGod
-    ? Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 8).slice(0, 14000)
-    : isHard
-      ? basePool.slice(0, 7500)
-      : basePool;
-
-  const scoreCandidate = (m) => {
-    let s = m.res.totalScore;
-    if (isGod) {
-      if (m.placed.length === RACK_SIZE) s += 35;
-      const bonusCells = m.placed.reduce((acc, p) => {
-        const b = BONUS_MAP[`${p.r},${p.c}`];
-        return acc + (b === "tw" ? 18 : b === "dw" ? 10 : b === "tl" ? 8 : b === "dl" ? 4 : 0);
-      }, 0);
-      s += bonusCells;
-      s += m.res.words.length * 6;
-    } else if (isHard) {
-      s += m.res.words.length * 3;
-    }
-    return s;
-  };
-
-  const tryPlaceWord = (word, startR, startC, dr, dc) => {
-    const placed = [];
-    const rackCopy = ai.rack.map(t => ({ ...t }));
-    for (let i = 0; i < word.length; i++) {
-      const r = startR + dr * i;
-      const c = startC + dc * i;
-      if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return null;
-      const ch = word[i];
-      const existing = state.board[r][c];
-      if (existing) {
-        if (existing.letter !== ch) return null;
-      } else {
-        let rIdx = rackCopy.findIndex(t => !t.isJoker && t.letter === ch);
-        if (rIdx === -1) rIdx = rackCopy.findIndex(t => t.isJoker);
-        if (rIdx === -1) return null;
-        const [t] = rackCopy.splice(rIdx, 1);
-        placed.push({ r, c, tile: { letter: ch, points: t.points, isJoker: t.isJoker, locked: false } });
-      }
-    }
-    if (placed.length === 0) return null;
-
-    placed.forEach(p => state.board[p.r][p.c] = p.tile);
-    const res = evaluateMove(placed, state.board, true);
-    placed.forEach(p => state.board[p.r][p.c] = null);
-
-    if (res.valid) return { placed, res, remainingRack: rackCopy };
-    return null;
-  };
-
-  if (state.isFirstMove) {
-    for (const w of wordList) {
-      if (!canBuild(w, ai.rack)) continue;
-      const startC = 7 - Math.floor(w.length / 2);
-      const m = tryPlaceWord(w, 7, startC, 0, 1);
-      if (m && (!bestMove || ((isMed || isHard || isGod) && scoreCandidate(m) > scoreCandidate(bestMove)))) {
-        bestMove = m;
-        if (diff === "ai_easy" && Math.random() < 0.35) break;
-      }
-    }
-  } else {
-    const anchors = [];
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        if (state.board[r][c] && state.board[r][c].locked) {
-          anchors.push({ r, c, ch: state.board[r][c].letter });
+    async function applyQualityToAllPeers() {
+      const { mode, maxBitrate, maxFramerate, degradationPreference } = getQualityConfig();
+      localStorage.setItem('camlink_quality', mode);
+      if (localStream) {
+        const track = localStream.getVideoTracks()[0];
+        if (track) {
+          if (track.contentHint !== undefined) track.contentHint = mode === 'motion' ? 'motion' : 'detail';
+          try { await track.applyConstraints({ frameRate: { ideal: maxFramerate, max: maxFramerate } }); } catch (_) {}
         }
       }
+      sendQualityMode();
+      for (const peer of peers.values()) {
+        const sender = peer.getSenders().find((s) => s.track && s.track.kind === 'video');
+        if (!sender || !sender.setParameters) continue;
+        const p = sender.getParameters();
+        if (!p.encodings || p.encodings.length === 0) p.encodings = [{}];
+        p.encodings[0].maxBitrate = maxBitrate;
+        p.encodings[0].maxFramerate = maxFramerate;
+        p.degradationPreference = degradationPreference;
+        try { await sender.setParameters(p); } catch (_) {}
+      }
     }
-    anchors.sort(() => Math.random() - 0.5);
-    const maxAnchors = isGod ? 80 : isHard ? 40 : isMed ? 18 : 8;
-    for (let i = 0; i < Math.min(anchors.length, maxAnchors); i++) {
-      const anc = anchors[i];
-      for (const w of wordList) {
-        const pos = w.indexOf(anc.ch);
-        if (pos === -1) continue;
-        if (!canBuild(w, ai.rack, anc.ch)) continue;
-        for (const [dr, dc] of [[0,1],[1,0]]) {
-          const m = tryPlaceWord(w, anc.r - dr * pos, anc.c - dc * pos, dr, dc);
-          if (m && (!bestMove || ((isMed || isHard || isGod) && scoreCandidate(m) > scoreCandidate(bestMove)))) {
-            bestMove = m;
-            if (diff === "ai_easy") break;
+
+    function updateResolutionBadge() {
+      const w = videoView.videoWidth, h = videoView.videoHeight;
+      const activeMode = $('role').value === 'receiver' ? (remoteQualityMode || $('qualityMode').value) : $('qualityMode').value;
+      const countInfo = $('role').value === 'sender' && peers.size > 0 ? ` · Monitor: ${peers.size}` : '';
+      resBadge.textContent = w && h ? `Risoluzione: ${w}×${h} · ${activeMode === 'detail' ? 'Dettaglio' : 'Fluidità'}${countInfo}` : `Risoluzione: --${countInfo}`;
+    }
+    videoView.addEventListener('resize', updateResolutionBadge);
+    videoView.addEventListener('loadedmetadata', updateResolutionBadge);
+
+    function sendSignal(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ room: $('roomId').value.trim() || 'casa1', from: myPeerId, ...payload }));
+      }
+    }
+
+    function clearPeerTimers(remoteId) {
+      const meta = peerMeta.get(remoteId);
+      if (!meta) return;
+      if (meta.negTimer) clearTimeout(meta.negTimer);
+      if (meta.restartTimer) clearTimeout(meta.restartTimer);
+      peerMeta.delete(remoteId);
+    }
+
+    function closePeer(remoteId) {
+      clearPeerTimers(remoteId);
+      remoteStreams.delete(remoteId);
+      const existing = peers.get(remoteId);
+      if (existing) { try { existing.close(); } catch (_) {} peers.delete(remoteId); updateResolutionBadge(); }
+    }
+
+    function closeAllPeers() { for (const id of [...peers.keys()]) closePeer(id); }
+
+    function armNegotiationTimeout(remoteId, peer) {
+      const meta = peerMeta.get(remoteId) || { attempts: 0, negTimer: null, restartTimer: null, pendingIce: [] };
+      if (meta.negTimer) clearTimeout(meta.negTimer);
+      meta.negTimer = setTimeout(() => {
+        if (peer.connectionState !== 'connected' && peer.iceConnectionState !== 'connected' && peer.iceConnectionState !== 'completed') {
+          recordError(`Timeout negoziazione con ${remoteId}`);
+          scheduleIceRestart(remoteId, peer);
+        }
+      }, 15000);
+      peerMeta.set(remoteId, meta);
+    }
+
+    function disarmNegotiationTimeout(remoteId) {
+      const meta = peerMeta.get(remoteId);
+      if (meta && meta.negTimer) { clearTimeout(meta.negTimer); meta.negTimer = null; }
+    }
+
+    async function scheduleIceRestart(remoteId, peer) {
+      if (manualDisconnect || !peers.has(remoteId)) return;
+      const meta = peerMeta.get(remoteId) || { attempts: 0, negTimer: null, restartTimer: null, pendingIce: [] };
+      if (meta.attempts >= 3) { recordError(`ICE esaurito per ${remoteId}`); return; }
+      if (meta.restartTimer) return;
+      const delay = Math.min(12000, 1500 * Math.pow(2, meta.attempts));
+      meta.attempts += 1;
+      peerMeta.set(remoteId, meta);
+      meta.restartTimer = setTimeout(async () => {
+        const cur = peerMeta.get(remoteId);
+        if (cur) cur.restartTimer = null;
+        if (manualDisconnect || !ws || ws.readyState !== WebSocket.OPEN || !peers.has(remoteId)) return;
+        try {
+          if ($('role').value === 'sender' && localStream) await createOfferForPeer(remoteId, true);
+          else if ($('role').value === 'receiver') sendSignal({ type: 'peer-joined', role: 'receiver', restart: true });
+        } catch (err) { recordError(err.message); }
+      }, delay);
+    }
+
+    function getOrCreatePeer(remoteId) {
+      closePeer(remoteId);
+      const peer = new RTCPeerConnection(rtcConfig);
+      peers.set(remoteId, peer);
+      peerMeta.set(remoteId, { attempts: 0, negTimer: null, restartTimer: null, pendingIce: [] });
+
+      peer.ontrack = (event) => {
+        if ($('role').value !== 'receiver') return;
+        const stream = event.streams[0] || new MediaStream([event.track]);
+        remoteStreams.set(remoteId, stream);
+        videoView.muted = true;
+        videoView.srcObject = stream;
+        videoView.play().catch(() => {});
+        setStatus('ricezione video attiva');
+      };
+
+      peer.onicecandidate = (event) => {
+        if (event.candidate) sendSignal({ type: 'ice', to: remoteId, candidate: event.candidate });
+        else if (peer.localDescription) $('localSdp').value = JSON.stringify(peer.localDescription);
+      };
+
+      peer.oniceconnectionstatechange = () => {
+        lastIceState = peer.iceConnectionState;
+        if (peer.iceConnectionState === 'connected' || peer.iceConnectionState === 'completed') {
+          disarmNegotiationTimeout(remoteId);
+          const m = peerMeta.get(remoteId);
+          if (m) m.attempts = 0;
+        } else if (peer.iceConnectionState === 'failed' || peer.iceConnectionState === 'disconnected') {
+          recordError(`ICE ${peer.iceConnectionState}`);
+          scheduleIceRestart(remoteId, peer);
+        }
+        renderDiagnostics();
+      };
+
+      peer.onconnectionstatechange = () => {
+        lastConnState = peer.connectionState;
+        if (peer.connectionState === 'connected') disarmNegotiationTimeout(remoteId);
+        else if (peer.connectionState === 'failed') { recordError('Peer failed'); scheduleIceRestart(remoteId, peer); }
+        else if (peer.connectionState === 'closed') closePeer(remoteId);
+        updateResolutionBadge();
+        setStatus($('role').value === 'sender' ? `attivi ${peers.size} monitor` : `connessione ${peer.connectionState}`);
+      };
+
+      if (localStream && $('role').value === 'sender') {
+        localStream.getTracks().forEach((track) => peer.addTrack(track, localStream));
+      }
+      updateResolutionBadge();
+      return peer;
+    }
+
+    async function flushPendingIce(remoteId, peer) {
+      const meta = peerMeta.get(remoteId);
+      if (!meta || !meta.pendingIce?.length) return;
+      const list = meta.pendingIce.splice(0);
+      for (const cand of list) { try { await peer.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {} }
+    }
+
+    async function createOfferForPeer(remoteId, iceRestart = false) {
+      if (!localStream && $('role').value === 'sender') return;
+      const peer = peers.has(remoteId) && iceRestart ? peers.get(remoteId) : getOrCreatePeer(remoteId);
+      await applyQualityToAllPeers();
+      const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver', iceRestart });
+      await peer.setLocalDescription(offer);
+      armNegotiationTimeout(remoteId, peer);
+      $('localSdp').value = JSON.stringify(peer.localDescription);
+      sendSignal({ type: 'offer', to: remoteId, sdp: peer.localDescription });
+      setStatus(`offerta inviata (${peers.size} monitor)`);
+    }
+
+    function clearReconnectTimer() { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; } }
+
+    function connectWebSocket() {
+      clearReconnectTimer(); manualDisconnect = false;
+      let url = $('wsUrl').value.trim(); const room = $('roomId').value.trim() || 'casa1';
+      if (!url) { setWsStatus('inserisci un URL wss:// valido'); return; }
+      if (url.startsWith('https://')) url = 'wss://' + url.slice(8);
+      if (url.startsWith('http://')) url = 'ws://' + url.slice(7);
+      $('wsUrl').value = url; localStorage.setItem('camlink_ws', url); localStorage.setItem('camlink_room', room);
+      if (ws) { ws.onclose = null; ws.close(); }
+      setWsStatus('connessione in corso...');
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        reconnectAttempt = 0;
+        setWsStatus(`connesso alla stanza "${room}"`);
+        sendSignal({ type: 'join', role: $('role').value });
+        sendQualityMode();
+      };
+
+      ws.onmessage = async (event) => {
+        let msg; try { msg = JSON.parse(event.data); } catch { return; }
+        const senderId = msg.from || msg.peerId || msg.id || msg.clientId || '';
+        if (!senderId || senderId === myPeerId) return;
+        if (msg.to && msg.to !== myPeerId) return;
+
+        try {
+          if (msg.type === 'peer-left') {
+            closePeer(senderId);
+            setStatus(`monitor uscito (${peers.size} attivi)`);
+          } else if (msg.type === 'quality-mode' && (msg.mode === 'motion' || msg.mode === 'detail')) {
+            remoteQualityMode = msg.mode;
+            updateResolutionBadge();
+          } else if ((msg.type === 'peer-joined' || msg.type === 'join') && $('role').value === 'sender') {
+            if (msg.role === 'sender') return;
+            await createOfferForPeer(senderId);
+          } else if (msg.type === 'offer' && msg.sdp && $('role').value === 'receiver') {
+            const peer = getOrCreatePeer(senderId);
+            await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            await flushPendingIce(senderId, peer);
+            const answer = await peer.createAnswer();
+            await peer.setLocalDescription(answer);
+            armNegotiationTimeout(senderId, peer);
+            $('localSdp').value = JSON.stringify(peer.localDescription);
+            sendSignal({ type: 'answer', to: senderId, sdp: peer.localDescription });
+            setStatus('answer inviata');
+          } else if (msg.type === 'answer' && msg.sdp && $('role').value === 'sender') {
+            const peer = peers.get(senderId);
+            if (peer && peer.signalingState === 'have-local-offer') {
+              await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              await flushPendingIce(senderId, peer);
+              disarmNegotiationTimeout(senderId);
+              setStatus(`collegato (${peers.size} monitor)`);
+            }
+          } else if (msg.type === 'ice' && msg.candidate) {
+            const peer = peers.get(senderId);
+            if (!peer) return;
+            if (peer.remoteDescription) { try { await peer.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {} }
+            else peerMeta.get(senderId)?.pendingIce.push(msg.candidate);
+          }
+        } catch (err) { recordError(err.message); setStatus('errore segnalazione: ' + lastErrorMsg); }
+      };
+
+      ws.onclose = () => {
+        setWsStatus('disconnesso');
+        if (!manualDisconnect && reconnectAttempt < 8) {
+          reconnectAttempt += 1;
+          const delay = Math.min(15000, 1500 * Math.pow(1.6, reconnectAttempt - 1));
+          setWsStatus(`disconnesso — retry tra ${Math.round(delay / 1000)}s...`);
+          reconnectTimer = setTimeout(connectWebSocket, delay);
+        }
+      };
+      ws.onerror = () => { recordError('WebSocket errore'); setWsStatus('errore di connessione'); };
+    }
+
+    async function startMedia() {
+      if (!navigator.mediaDevices?.getUserMedia) { recordError('getUserMedia non disponibile'); return; }
+      if ($('role').value === 'receiver') { setStatus('monitor pronto — premi Connetti Stanza'); return; }
+
+      const oldStream = localStream;
+      let acquired;
+      try { acquired = await acquireCameraWithFallback(); }
+      catch (err) { const msg = formatMediaError(err); recordError(msg); setStatus('errore: ' + msg); return; }
+
+      const { stream: newStream, used } = acquired;
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      bindTrackLifecycle(newVideoTrack);
+
+      if (peers.size > 0 && newVideoTrack) {
+        for (const peer of peers.values()) {
+          const sender = peer.getSenders().find((s) => s.track && s.track.kind === 'video');
+          if (sender && typeof sender.replaceTrack === 'function') {
+            try { await sender.replaceTrack(newVideoTrack); } catch (_) {}
           }
         }
-        if (bestMove && !isMed) break;
       }
-      if (bestMove && !isMed) break;
-    }
-  }
 
-  if (bestMove) {
-    bestMove.placed.forEach(p => {
-      p.tile.locked = true;
-      state.board[p.r][p.c] = p.tile;
+      localStream = newStream;
+      if (oldStream && oldStream !== newStream) stopStreamTracks(oldStream);
+
+      await requestWakeLock();
+      await refreshCameraDevices(newVideoTrack?.getSettings?.().deviceId || '');
+      configureZoomControls(newVideoTrack);
+      if (zoomCaps?.min !== undefined) await applyZoomValue(zoomCaps.min);
+      videoView.muted = true;
+      videoView.srcObject = localStream;
+      await videoView.play().catch(() => {});
+      await applyQualityToAllPeers();
+      setStatus(peers.size > 0 ? `lente cambiata (${used})` : `camera attiva (${used})`);
+    }
+
+    async function createManualOffer() {
+      if ($('role').value === 'sender' && localStream && ws?.readyState === WebSocket.OPEN && peers.size > 0) {
+        for (const id of [...peers.keys()]) await createOfferForPeer(id, true);
+        return;
+      }
+      const peer = getOrCreatePeer('manual');
+      await applyQualityToAllPeers();
+      const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver' });
+      await peer.setLocalDescription(offer);
+      armNegotiationTimeout('manual', peer);
+      $('localSdp').value = JSON.stringify(peer.localDescription);
+      setStatus('offerta manuale creata');
+    }
+
+    async function applyRemoteSdp() {
+      const raw = $('remoteSdp').value.trim(); if (!raw) return;
+      try {
+        const desc = JSON.parse(raw);
+        const peer = desc.type === 'offer' ? getOrCreatePeer('manual') : (peers.get('manual') || getOrCreatePeer('manual'));
+        await peer.setRemoteDescription(new RTCSessionDescription(desc));
+        await flushPendingIce('manual', peer);
+        if (desc.type === 'offer') {
+          const answer = await peer.createAnswer();
+          await peer.setLocalDescription(answer);
+          $('localSdp').value = JSON.stringify(peer.localDescription);
+          setStatus('answer generata');
+        } else { disarmNegotiationTimeout('manual'); setStatus('answer applicata'); }
+      } catch (err) { recordError(err.message); setStatus('SDP non valido'); }
+    }
+
+    async function toggleFullscreen() {
+      if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
+      if (stageWrap.requestFullscreen) { try { await stageWrap.requestFullscreen(); return; } catch (_) {} }
+      pseudoFullscreen = !pseudoFullscreen; stageWrap.classList.toggle('pseudo-fs', pseudoFullscreen); $('btnFs').textContent = pseudoFullscreen ? 'Esci' : 'Schermo intero';
+    }
+
+    document.addEventListener('fullscreenchange', () => { $('btnFs').textContent = document.fullscreenElement ? 'Esci' : 'Schermo intero'; });
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'hidden') { backgroundedAt = Date.now(); await releaseWakeLock(); renderDiagnostics(); }
+      else {
+        const elapsed = backgroundedAt ? Date.now() - backgroundedAt : 0; backgroundedAt = 0;
+        if ($('role').value === 'sender' && localStream) await requestWakeLock();
+        if (!manualDisconnect && elapsed > 10000 && (!ws || ws.readyState !== WebSocket.OPEN)) { reconnectAttempt = 0; connectWebSocket(); }
+        renderDiagnostics();
+      }
     });
-    ai.rack = bestMove.remainingRack;
-    ai.score += bestMove.res.totalScore;
-    state.isFirstMove = false;
-    state.passStreak = 0;
-    const wordsText = bestMove.res.words.map(w => w.word).join(", ");
-    state.history.push({ player: ai.name, words: wordsText, points: bestMove.res.totalScore });
-    drawTiles(ai, RACK_SIZE - ai.rack.length);
-    setStatus(`Computer ha giocato ${wordsText} (+${bestMove.res.totalScore} punti)`);
-    if (ai.rack.length === 0 && state.bag.length === 0) { endGame(); return; }
-    saveGameState();
-    nextTurn();
-  } else {
-    state.passStreak++;
-    state.history.push({ player: ai.name, words: "Passo", points: 0 });
-    setStatus("Il Computer ha passato il turno.");
-    if (state.passStreak >= 4) { endGame(); return; }
-    saveGameState();
-    nextTurn();
-  }
-}
+    window.addEventListener('pagehide', () => {
+      manualDisconnect = true; clearReconnectTimer(); closeAllPeers(); stopStreamTracks(localStream); localStream = null;
+      if (ws) { try { ws.onclose = null; ws.close(); } catch (_) {} ws = null; }
+    });
 
-// ==================== ONLINE P2P (PEERJS) ====================
-function setupPeerHandlers(connection, isHost) {
-  conn = connection;
-  conn.on("open", () => {
-    document.getElementById("onlineStatus").textContent = "Connesso! Partita in avvio...";
-    setTimeout(() => {
-      document.getElementById("onlineModal").classList.remove("open");
-      if (isHost) initGame("online_host");
-    }, 500);
-  });
-  conn.on("data", (data) => {
-    if (data && data.type === "STATE") {
-      state.board = data.payload.board;
-      state.bag = data.payload.bag;
-      state.players = data.payload.players;
-      state.turn = data.payload.turn;
-      state.history = data.payload.history;
-      state.passStreak = data.payload.passStreak;
-      state.gameOver = data.payload.gameOver;
-      state.isFirstMove = data.payload.isFirstMove;
-      state.placedThisTurn = [];
-      state.selectedRackIdx = null;
-      if (data.event === "SYNC_START") {
-        state.mode = "online_guest";
-        myPlayerIndex = 1;
-        setStatus("Partita iniziata! Attendi la mossa dell'Host.");
-      } else if (data.event === "END") {
-        setStatus("Partita terminata!");
-      } else {
-        playTurnChime();
-        setStatus(isMyTurn() ? "Tocca a te!" : "Turno dell'avversario...");
-      }
-      renderAll();
+    $('btnBlackout').addEventListener('click', () => { enterBlackout().catch(() => {}); });
+    blackout.addEventListener('click', () => { const now = Date.now(); if (now - lastBlackoutTap < 350) { lastBlackoutTap = 0; exitBlackout().catch(() => {}); } else lastBlackoutTap = now; });
+    $('role').addEventListener('change', syncRoleVisibility);
+    $('qualityMode').addEventListener('change', () => { updateResolutionBadge(); applyQualityToAllPeers().catch(() => {}); });
+    $('preset').addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => recordError(e.message)); });
+    $('facing').addEventListener('change', () => { cameraDevice.value = ''; if ($('role').value === 'sender' && localStream) startMedia().catch((e) => recordError(e.message)); });
+    cameraDevice.addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => recordError(e.message)); });
+    zoomRange.addEventListener('input', () => { zoomLabel.textContent = `${Number(zoomRange.value).toFixed(1)}×`; });
+    zoomRange.addEventListener('change', () => { applyZoomValue(zoomRange.value); });
+    btnZoomMin.addEventListener('click', () => { if (zoomCaps?.min !== undefined) applyZoomValue(zoomCaps.min); });
+    $('btnStart').addEventListener('click', () => startMedia().catch((e) => recordError(e.message)));
+    $('btnWsConnect').addEventListener('click', connectWebSocket);
+    $('btnShareLink').addEventListener('click', async () => { const link = buildMonitorLink(); try { await navigator.clipboard.writeText(link); setWsStatus('link monitor copiato'); } catch (_) { setWsStatus(link); } });
+    $('btnCreateOffer').addEventListener('click', () => createManualOffer().catch((e) => recordError(e.message)));
+    $('btnApplyRemote').addEventListener('click', () => applyRemoteSdp().catch((e) => recordError(e.message)));
+    $('btnFs').addEventListener('click', toggleFullscreen);
+    $('btnCopy').addEventListener('click', () => { navigator.clipboard?.writeText($('localSdp').value).catch(() => {}); });
+    $('btnReset').addEventListener('click', async () => {
+      manualDisconnect = true; clearReconnectTimer(); reconnectAttempt = 0; remoteQualityMode = null; lastErrorMsg = 'nessuno';
+      await exitBlackout(); await releaseWakeLock();
+      if (ws) { ws.onclose = null; ws.close(); ws = null; }
+      closeAllPeers(); stopStreamTracks(localStream); localStream = null;
+      configureZoomControls(null); videoView.srcObject = null; $('localSdp').value = ''; resBadge.textContent = 'Risoluzione: --'; setStatus('resettato'); setWsStatus('disconnesso');
+    });
+
+    async function triggerInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt(); await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null; installBanner.style.display = 'none'; btnInstall.style.display = 'none';
     }
-  });
-  conn.on("close", () => setStatus("Connessione con l'avversario interrotta."));
-}
-
-function sendOnlineState(event) {
-  if (!conn || !conn.open) return;
-  conn.send({
-    type: "STATE",
-    event,
-    payload: {
-      board: state.board,
-      bag: state.bag,
-      players: state.players,
-      turn: state.turn,
-      history: state.history,
-      passStreak: state.passStreak,
-      gameOver: state.gameOver,
-      isFirstMove: state.isFirstMove
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      if (isStandalone || sessionStorage.getItem('camlink_install_dismissed')) return;
+      deferredPrompt = e; btnInstall.style.display = ''; installBanner.style.display = 'flex';
+    });
+    btnBannerInstall.addEventListener('click', triggerInstall);
+    btnInstall.addEventListener('click', triggerInstall);
+    btnBannerClose.addEventListener('click', () => { installBanner.style.display = 'none'; sessionStorage.setItem('camlink_install_dismissed', '1'); });
+    window.addEventListener('appinstalled', () => { installBanner.style.display = 'none'; btnInstall.style.display = 'none'; deferredPrompt = null; });
+    if (isIos && !isStandalone && !sessionStorage.getItem('camlink_install_dismissed')) {
+      installText.textContent = 'Su iPhone: tocca Condividi → Aggiungi a Home.'; btnBannerInstall.style.display = 'none'; installBanner.style.display = 'flex';
     }
-  });
-}
-
-// ==================== MODALI E EVENTI UI ====================
-function openJokerModal(callback) {
-  pendingJokerCallback = callback;
-  const grid = document.getElementById("alphaGrid");
-  grid.innerHTML = "";
-  for (const ch of "ABCDEFGHILMNOPQRSTUVZ") {
-    const b = document.createElement("button");
-    b.className = "alpha-btn";
-    b.textContent = ch;
-    b.onclick = () => {
-      document.getElementById("jokerModal").classList.remove("open");
-      if (pendingJokerCallback) pendingJokerCallback(ch);
-    };
-    grid.appendChild(b);
-  }
-  document.getElementById("jokerModal").classList.add("open");
-}
-
-function openSwapModal() {
-  if (state.placedThisTurn.length > 0) recallAllTiles();
-  swapSelected.clear();
-  const rack = document.getElementById("swapRack");
-  rack.innerHTML = "";
-  state.players[state.turn].rack.forEach((t, idx) => {
-    const el = createTileElement(t);
-    el.onclick = () => {
-      if (swapSelected.has(idx)) { swapSelected.delete(idx); el.classList.remove("selected"); }
-      else { swapSelected.add(idx); el.classList.add("selected"); }
-    };
-    rack.appendChild(el);
-  });
-  document.getElementById("swapModal").classList.add("open");
-}
-
-function confirmSwap() {
-  if (swapSelected.size === 0) {
-    document.getElementById("swapModal").classList.remove("open");
-    return;
-  }
-  const player = state.players[state.turn];
-  const indices = Array.from(swapSelected).sort((a, b) => b - a);
-  const returned = [];
-  indices.forEach(i => returned.push(...player.rack.splice(i, 1)));
-  drawTiles(player, returned.length);
-  returned.forEach(t => state.bag.push(t));
-  for (let i = state.bag.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [state.bag[i], state.bag[j]] = [state.bag[j], state.bag[i]];
-  }
-  document.getElementById("swapModal").classList.remove("open");
-  state.history.push({ player: player.name, words: `Cambio (${returned.length})`, points: 0 });
-  saveGameState();
-  setStatus(`${player.name} ha cambiato ${returned.length} tessere.`);
-  nextTurn();
-}
-
-document.getElementById("btnMusic").onclick = toggleMusic;
-document.getElementById("btnSfx").onclick = toggleSfx;
-document.getElementById("strictDict").addEventListener("change", updateScorePreview);
-
-document.getElementById("btnPlay").onclick = playMove;
-document.getElementById("btnRecall").onclick = recallAllTiles;
-document.getElementById("btnShuffle").onclick = shuffleRack;
-document.getElementById("btnSwap").onclick = openSwapModal;
-document.getElementById("btnPass").onclick = passTurn;
-
-document.getElementById("btnCancelSwap").onclick = () => document.getElementById("swapModal").classList.remove("open");
-document.getElementById("btnConfirmSwap").onclick = confirmSwap;
-document.getElementById("btnRevealTurn").onclick = () => document.getElementById("privacyModal").classList.remove("open");
-
-document.getElementById("btnNewGame").onclick = () => document.getElementById("startModal").classList.add("open");
-document.getElementById("btnOnline").onclick = () => document.getElementById("onlineModal").classList.add("open");
-document.getElementById("btnRules").onclick = () => document.getElementById("rulesModal").classList.add("open");
-document.getElementById("btnCloseRules").onclick = () => document.getElementById("rulesModal").classList.remove("open");
-document.getElementById("btnCloseDef").onclick = () => document.getElementById("defModal").classList.remove("open");
-
-async function openWordDefinition(rawWord) {
-  const word = rawWord.trim().toUpperCase();
-  const norm = normalizeDictWord(word);
-  document.getElementById("defWordTitle").textContent = word;
-  const badgeWrap = document.getElementById("defBadgeWrap");
-  const bodyEl = document.getElementById("defBody");
-  const linksEl = document.getElementById("defLinks");
-
-  badgeWrap.innerHTML = "";
-  const lower = word.toLowerCase();
-  linksEl.innerHTML = `
-    <a href="https://it.wiktionary.org/wiki/${encodeURIComponent(lower)}" target="_blank" rel="noopener">Apri su Wiktionary</a>
-    <a href="https://www.treccani.it/vocabolario/${encodeURIComponent(lower)}/" target="_blank" rel="noopener">Cerca su Treccani</a>
-  `;
-
-  document.getElementById("defModal").classList.add("open");
-
-  if (PROVINCE_INFO[norm]) {
-    badgeWrap.innerHTML = '<span class="def-badge">Sigla provincia italiana</span>';
-    bodyEl.textContent = `Sigla automobilistica della provincia di ${PROVINCE_INFO[norm]}.`;
-    return;
-  }
-
-  bodyEl.textContent = "Ricerca definizione su Wikipedia...";
-  try {
-    const res = await fetch(`https://it.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(lower)}`);
-    if (!res.ok) throw new Error("Non trovata");
-    const data = await res.json();
-    if (data && data.extract) {
-      badgeWrap.innerHTML = '<span class="def-badge">Wikipedia (IT)</span>';
-      bodyEl.textContent = data.extract;
-    } else {
-      throw new Error("Vuota");
-    }
-  } catch (e) {
-    bodyEl.textContent = "Definizione automatica non trovata (succede spesso con verbi coniugati, plurali o alterati). Usa i link qui sotto per consultare Wiktionary o Treccani.";
-  }
-}
-
-window.openWordDefinition = openWordDefinition;
-document.getElementById("btnCloseOnline").onclick = () => document.getElementById("onlineModal").classList.remove("open");
-
-// ==================== INSTALLAZIONE PWA / SMARTPHONE ====================
-let deferredInstallPrompt = null;
-
-function isStandaloneApp() {
-  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-}
-
-function syncInstallUI() {
-  const btnHeader = document.getElementById("btnInstall");
-  const banner = document.getElementById("installBanner");
-  if (!btnHeader || !banner) return;
-
-  if (isStandaloneApp()) {
-    btnHeader.style.display = "none";
-    banner.classList.remove("show");
-    return;
-  }
-
-  btnHeader.style.display = "inline-flex";
-  btnHeader.textContent = deferredInstallPrompt ? "📲 Installa App" : "📲 Aggiungi a Home";
-}
-
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  syncInstallUI();
-});
-
-window.addEventListener("appinstalled", () => {
-  deferredInstallPrompt = null;
-  syncInstallUI();
-  setStatus("Scarabeo è stato installato sul tuo smartphone!");
-});
-
-async function triggerInstallApp() {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    const choice = await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    syncInstallUI();
-    if (choice && choice.outcome === "accepted") {
-      setStatus("Installazione avviata!");
-    }
-    return;
-  }
-  document.getElementById("installModal").classList.add("open");
-}
-
-document.getElementById("btnInstall").onclick = triggerInstallApp;
-document.getElementById("btnBannerInstall").onclick = triggerInstallApp;
-document.getElementById("btnDismissInstall").onclick = () => {
-  document.getElementById("installBanner").classList.remove("show");
-};
-document.getElementById("btnCloseInstallModal").onclick = () => {
-  document.getElementById("installModal").classList.remove("open");
-};
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-  });
-}
-
-syncInstallUI();
-
-// ==================== MODALITÀ E RIPRESA PARTITA ====================
-let pendingSavedGame = null;
-
-document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_easy"); };
-document.getElementById("startAI_Med").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_med"); };
-document.getElementById("startAI_Hard").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_hard"); };
-document.getElementById("startAI_God").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_god"); };
-document.getElementById("startLocal").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("local"); };
-document.getElementById("startOnlineOpen").onclick = () => { document.getElementById("startModal").classList.remove("open"); document.getElementById("onlineModal").classList.add("open"); };
-
-document.getElementById("btnResumeGame").onclick = () => {
-  document.getElementById("resumeModal").classList.remove("open");
-  if (pendingSavedGame) {
-    resumeSavedGame(pendingSavedGame);
-    pendingSavedGame = null;
-  }
-};
-
-document.getElementById("btnDiscardSaved").onclick = () => {
-  clearSavedGame();
-  pendingSavedGame = null;
-  document.getElementById("resumeModal").classList.remove("open");
-  document.getElementById("startModal").classList.add("open");
-};
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && !state.gameOver) {
-    saveGameState();
-  }
-});
-window.addEventListener("beforeunload", () => {
-  if (!state.gameOver) saveGameState();
-});
-window.addEventListener("pagehide", () => {
-  if (!state.gameOver) saveGameState();
-});
-
-
-document.getElementById("btnCreateRoom").onclick = () => {
-  if (typeof Peer === "undefined") {
-    document.getElementById("onlineStatus").textContent = "PeerJS non disponibile. Controlla la connessione internet.";
-    return;
-  }
-  const statusEl = document.getElementById("onlineStatus");
-  statusEl.textContent = "Creazione stanza...";
-  if (peer) peer.destroy();
-  const code = "SCAR-" + Math.random().toString(36).substring(2, 7).toUpperCase();
-  peer = new Peer(code);
-  peer.on("open", (id) => {
-    document.getElementById("roomInfo").style.display = "block";
-    document.getElementById("roomCodeDisplay").textContent = id;
-    statusEl.textContent = "Stanza pronta! In attesa dell'avversario.";
-  });
-  peer.on("connection", (c) => setupPeerHandlers(c, true));
-  peer.on("error", (err) => { statusEl.textContent = "Errore di connessione: " + err.type; });
-};
-
-document.getElementById("btnJoinRoom").onclick = () => {
-  if (typeof Peer === "undefined") {
-    document.getElementById("onlineStatus").textContent = "PeerJS non disponibile. Controlla la connessione internet.";
-    return;
-  }
-  const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
-  if (!code) {
-    document.getElementById("onlineStatus").textContent = "Inserisci un codice stanza valido.";
-    return;
-  }
-  const statusEl = document.getElementById("onlineStatus");
-  statusEl.textContent = "Connessione in corso...";
-  if (peer) peer.destroy();
-  peer = new Peer();
-  peer.on("open", () => {
-    const c = peer.connect(code);
-    setupPeerHandlers(c, false);
-  });
-  peer.on("error", (err) => { statusEl.textContent = "Impossibile connettersi: " + err.type; });
-};
-
-// ==================== CARICAMENTO DIZIONARIO ESTERNO ====================
-function normalizeDictWord(w) {
-  return w.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-}
-
-function updateDictStatus(label, isError = false) {
-  const el = document.getElementById("dictStatus");
-  if (!el) return;
-  el.textContent = label;
-  el.style.color = isError ? "#ff7675" : "#55efc4";
-}
-
-function ingestDictionaryText(text, sourceLabel) {
-  IT_WORDS.clear();
-  const candidatesForAI = [];
-  const lines = text.split(/\r?\n/);
-
-  for (let i = 0; i < lines.length; i++) {
-    const clean = normalizeDictWord(lines[i]);
-    if (clean.length >= 2 && /^[A-Z]+$/.test(clean)) {
-      if (!IT_WORDS.has(clean)) {
-        IT_WORDS.add(clean);
-        if (clean.length <= 7) candidatesForAI.push(clean);
-      }
-    }
-  }
-
-  for (let i = candidatesForAI.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [candidatesForAI[i], candidatesForAI[j]] = [candidatesForAI[j], candidatesForAI[i]];
-  }
-  AI_WORD_LIST = candidatesForAI.slice(0, 4000);
-
-  PROVINCE_SIGLE.forEach(sigla => {
-    IT_WORDS.add(sigla);
-    candidatesForAI.push(sigla);
-  });
-  updateDictStatus(`${sourceLabel}: ${IT_WORDS.size.toLocaleString("it-IT")} parole (incl. sigle province)`);
-  updateScorePreview();
-}
-
-fetch("./dizionario_it.txt")
-  .then(res => {
-    if (!res.ok) throw new Error("File non trovato");
-    return res.text();
-  })
-  .then(text => ingestDictionaryText(text, "Dizionario"))
-  .catch(() => {
-    PROVINCE_SIGLE.forEach(sigla => IT_WORDS.add(sigla));
-    updateDictStatus("dizionario_it.txt non trovato (attive solo sigle province).", true);
-    setStatus("Attenzione: file dizionario_it.txt non trovato. Caricalo nel repo GitHub o usa 'Carica dizionario (.txt)' a destra.");
-  });
-
-document.getElementById("dictFileInput").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    ingestDictionaryText(String(ev.target.result || ""), file.name);
-    setStatus(`Dizionario caricato! Ora sono attive ${IT_WORDS.size.toLocaleString("it-IT")} parole.`);
-  };
-  reader.readAsText(file, "UTF-8");
-});
-
-pendingSavedGame = loadSavedGame();
-if (pendingSavedGame) {
-  const s = pendingSavedGame.state;
-  const badgeBoot = {
-    ai_easy: "vs AI (Facile)", ai_med: "vs AI (Medio)",
-    ai_hard: "vs AI (Difficile)", ai_god: "vs AI (Divinità)",
-    local: "Locale"
-  };
-  const pSummary = (s.players || []).map(p => `${p.name}: ${p.score} pt`).join(" — ");
-  document.getElementById("resumeSummary").textContent =
-    `Hai una partita in sospeso (${badgeBoot[s.mode] || s.mode}, ${pSummary}). Vuoi riprenderla?`;
-  document.getElementById("startModal").classList.remove("open");
-  resumeSavedGame(pendingSavedGame, false);
-  document.getElementById("resumeModal").classList.add("open");
-} else {
-  initGame("ai_easy");
-}
-</script>
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    renderDiagnostics();
+  </script>
 </body>
 </html>
