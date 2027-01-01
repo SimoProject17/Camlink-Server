@@ -109,7 +109,7 @@
       <button type="button" class="danger" id="btnReset">Reset</button>
     </div>
     <div class="card">
-      <details>
+      <details open>
         <summary>Diagnostica minima</summary>
         <div class="diag-grid">
           <div class="diag-item"><strong>Segnalazione</strong><span id="diagSignaling">disconnesso</span></div>
@@ -396,7 +396,7 @@
           recordError(msg);
           scheduleIceRestart(remoteId, peer);
         }
-      }, 12000);
+      }, 15000);
       peerMeta.set(remoteId, meta);
     }
 
@@ -440,7 +440,7 @@
       closePeer(remoteId);
       const peer = new RTCPeerConnection(rtcConfig);
       peers.set(remoteId, peer);
-      peerMeta.set(remoteId, { attempts: 0, negTimer: null, restartTimer: null });
+      peerMeta.set(remoteId, { attempts: 0, negTimer: null, restartTimer: null, pendingIce: [] });
 
       peer.ontrack = (event) => {
         if ($('role').value !== 'receiver') return;
@@ -494,6 +494,15 @@
       return peer;
     }
 
+    async function flushPendingIce(remoteId, peer) {
+      const meta = peerMeta.get(remoteId);
+      if (!meta || !meta.pendingIce || !meta.pendingIce.length) return;
+      const list = meta.pendingIce.splice(0);
+      for (const cand of list) {
+        try { await peer.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+      }
+    }
+
     async function createOfferForPeer(remoteId, iceRestart = false) {
       if (!localStream && $('role').value === 'sender') return;
       const peer = peers.has(remoteId) && iceRestart ? peers.get(remoteId) : getOrCreatePeer(remoteId);
@@ -526,9 +535,12 @@
       };
       ws.onmessage = async (event) => {
         let msg; try { msg = JSON.parse(event.data); } catch { return; }
-        if (msg.from === myPeerId) return;
+        const senderId = msg.from || msg.peerId || msg.id || msg.clientId || '';
+        if (senderId && senderId === myPeerId) return;
         if (msg.to && msg.to !== myPeerId) return;
-        const remoteId = msg.from || 'default-peer';
+
+        const fallbackId = peers.size === 1 ? [...peers.keys()][0] : 'default-peer';
+        const remoteId = senderId || fallbackId;
 
         try {
           if (msg.type === 'quality-mode' && (msg.mode === 'motion' || msg.mode === 'detail')) {
@@ -541,6 +553,7 @@
           } else if (msg.type === 'offer' && msg.sdp && $('role').value === 'receiver') {
             const peer = getOrCreatePeer(remoteId);
             await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            await flushPendingIce(remoteId, peer);
             const answer = await peer.createAnswer();
             await peer.setLocalDescription(answer);
             armNegotiationTimeout(remoteId, peer);
@@ -548,16 +561,21 @@
             sendSignal({ type: 'answer', to: remoteId, sdp: peer.localDescription });
             setStatus('offerta ricevuta — answer inviata');
           } else if (msg.type === 'answer' && msg.sdp && $('role').value === 'sender') {
-            const peer = peers.get(remoteId);
+            const peer = peers.get(remoteId) || (peers.size === 1 ? [...peers.values()][0] : null);
             if (peer && peer.signalingState === 'have-local-offer') {
               await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              await flushPendingIce(remoteId, peer);
               disarmNegotiationTimeout(remoteId);
               setStatus(`collegato (${peers.size} monitor)`);
             }
           } else if (msg.type === 'ice' && msg.candidate) {
-            const peer = peers.get(remoteId);
-            if (peer && peer.remoteDescription) {
+            const peer = peers.get(remoteId) || (peers.size === 1 ? [...peers.values()][0] : null);
+            if (!peer) return;
+            if (peer.remoteDescription) {
               try { await peer.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
+            } else {
+              const meta = peerMeta.get(remoteId);
+              if (meta) meta.pendingIce.push(msg.candidate);
             }
           }
         } catch (err) {
@@ -634,6 +652,10 @@
     }
 
     async function createManualOffer() {
+      if ($('role').value === 'sender' && localStream && ws && ws.readyState === WebSocket.OPEN && peers.size > 0) {
+        for (const id of [...peers.keys()]) await createOfferForPeer(id, true);
+        return;
+      }
       const peer = getOrCreatePeer('manual');
       await applyQualityToAllPeers();
       const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver' });
@@ -649,6 +671,7 @@
         const desc = JSON.parse(raw);
         const peer = desc.type === 'offer' ? getOrCreatePeer('manual') : (peers.get('manual') || getOrCreatePeer('manual'));
         await peer.setRemoteDescription(new RTCSessionDescription(desc));
+        await flushPendingIce('manual', peer);
         if (desc.type === 'offer') {
           const answer = await peer.createAnswer();
           await peer.setLocalDescription(answer);
