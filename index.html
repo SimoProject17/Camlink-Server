@@ -36,6 +36,9 @@
     .muted { color:var(--muted); font-size:13px; }
     details summary { cursor:pointer; font-weight:600; font-size:14px; }
     .zoom-box { display:flex; align-items:center; gap:8px; flex:1; min-width:220px; }
+    .diag-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px; margin-top:8px; font-size:12px; }
+    .diag-item { background:#0d131d; border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+    .diag-item strong { display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
   </style>
 </head>
 <body>
@@ -107,6 +110,17 @@
     </div>
     <div class="card">
       <details>
+        <summary>Diagnostica minima</summary>
+        <div class="diag-grid">
+          <div class="diag-item"><strong>Segnalazione</strong><span id="diagSignaling">disconnesso</span></div>
+          <div class="diag-item"><strong>ICE / Peer</strong><span id="diagIce">new / new</span></div>
+          <div class="diag-item"><strong>Track locale</strong><span id="diagTrack">nessuno</span></div>
+          <div class="diag-item"><strong>Ultimo errore</strong><span id="diagError">nessuno</span></div>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <details>
         <summary>Fallback manuale (Copia / Incolla SDP)</summary>
         <div class="grid-2" style="margin-top:10px;">
           <div>
@@ -129,16 +143,30 @@
     const videoView = $('videoView'), stageWrap = $('stageWrap'), blackout = $('blackout'), statusEl = $('status'), wsStatusEl = $('wsStatus'), resBadge = $('resBadge'), cameraDevice = $('cameraDevice'), zoomRange = $('zoomRange'), zoomLabel = $('zoomLabel'), btnZoomMin = $('btnZoomMin'), btnInstall = $('btnInstall');
     const installBanner = $('installBanner'), btnBannerInstall = $('btnBannerInstall'), btnBannerClose = $('btnBannerClose'), installText = $('installText');
 
-    // ID univoco per gestire più ricevitori contemporanei
     const myPeerId = 'p-' + Math.random().toString(36).slice(2, 10);
-    // Mappa peerId -> RTCPeerConnection
     const peers = new Map();
+    const peerMeta = new Map();
 
     let localStream = null, ws = null, pseudoFullscreen = false, manualDisconnect = false, reconnectTimer = null, reconnectAttempt = 0, remoteQualityMode = null, zoomCaps = null, wakeLock = null, lastBlackoutTap = 0, deferredPrompt = null;
+    let lastErrorMsg = 'nessuno', lastIceState = 'new', lastConnState = 'new', backgroundedAt = 0;
+
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
-    const setStatus = (msg) => { statusEl.textContent = 'Stato: ' + msg; };
-    const setWsStatus = (msg) => { wsStatusEl.textContent = 'WebSocket: ' + msg; };
+
+    function renderDiagnostics() {
+      const diagSig = $('diagSignaling'), diagIce = $('diagIce'), diagTrack = $('diagTrack'), diagErr = $('diagError');
+      if (diagSig) diagSig.textContent = ws ? `${wsStatusEl.textContent.replace('WebSocket: ', '')} (${peers.size} peer)` : 'disconnesso';
+      if (diagIce) diagIce.textContent = `${lastIceState} / ${lastConnState}`;
+      if (diagTrack) {
+        const tr = localStream && localStream.getVideoTracks()[0];
+        diagTrack.textContent = tr ? `${tr.readyState}${tr.muted ? ' (muted)' : ''}` : ($('role').value === 'receiver' ? 'monitor' : 'nessuno');
+      }
+      if (diagErr) diagErr.textContent = lastErrorMsg;
+    }
+
+    const setStatus = (msg) => { statusEl.textContent = 'Stato: ' + msg; renderDiagnostics(); };
+    const setWsStatus = (msg) => { wsStatusEl.textContent = 'WebSocket: ' + msg; renderDiagnostics(); };
+    const recordError = (msg) => { lastErrorMsg = String(msg || 'errore sconosciuto'); renderDiagnostics(); };
 
     const params = new URLSearchParams(location.search);
     $('wsUrl').value = params.get('ws') || localStorage.getItem('camlink_ws') || 'wss://camlink-server-d5yl.onrender.com';
@@ -150,6 +178,7 @@
       const isSender = $('role').value === 'sender';
       document.querySelectorAll('.sender-only').forEach((el) => { el.style.display = isSender ? '' : 'none'; });
       updateResolutionBadge();
+      renderDiagnostics();
     }
     syncRoleVisibility();
 
@@ -161,7 +190,7 @@
     }
 
     async function requestWakeLock() {
-      if (!('wakeLock' in navigator) || wakeLock) return;
+      if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
       try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) {}
     }
     async function releaseWakeLock() {
@@ -224,13 +253,49 @@
       ];
     }
 
+    function formatMediaError(err) {
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'Permesso fotocamera negato (controlla i permessi del browser).';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'Nessuna fotocamera trovata sul dispositivo.';
+      if (name === 'NotReadableError' || name === 'TrackStartError') return 'Fotocamera occupata o non accessibile da un’altra app.';
+      return (err && err.message) || 'Impossibile accedere alla fotocamera.';
+    }
+
     async function acquireCameraWithFallback() {
       let lastError = null;
       for (const c of getCandidateConstraintsList()) {
         try { return { stream: await navigator.mediaDevices.getUserMedia({ audio: c.audio, video: c.video }), used: c.label }; }
-        catch (err) { lastError = err; if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) throw err; }
+        catch (err) {
+          lastError = err;
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'NotFoundError')) throw err;
+        }
       }
       throw lastError || new Error('Impossibile accedere alla fotocamera');
+    }
+
+    function stopStreamTracks(stream) {
+      if (!stream) return;
+      stream.getTracks().forEach((t) => {
+        t.onended = null;
+        t.onmute = null;
+        try { t.stop(); } catch (_) {}
+      });
+    }
+
+    function bindTrackLifecycle(track) {
+      if (!track) return;
+      track.onmute = () => {
+        renderDiagnostics();
+        if ($('role').value === 'sender') setStatus('camera in pausa / interrotta dal sistema');
+      };
+      track.onended = () => {
+        renderDiagnostics();
+        if ($('role').value === 'sender') {
+          const msg = 'Traccia fotocamera terminata (standby o altra app)';
+          recordError(msg);
+          setStatus(msg);
+        }
+      };
     }
 
     function configureZoomControls(track) {
@@ -300,7 +365,16 @@
       }
     }
 
+    function clearPeerTimers(remoteId) {
+      const meta = peerMeta.get(remoteId);
+      if (!meta) return;
+      if (meta.negTimer) clearTimeout(meta.negTimer);
+      if (meta.restartTimer) clearTimeout(meta.restartTimer);
+      peerMeta.delete(remoteId);
+    }
+
     function closePeer(remoteId) {
+      clearPeerTimers(remoteId);
       const existing = peers.get(remoteId);
       if (existing) {
         try { existing.close(); } catch (_) {}
@@ -313,12 +387,63 @@
       for (const id of [...peers.keys()]) closePeer(id);
     }
 
+    function armNegotiationTimeout(remoteId, peer) {
+      const meta = peerMeta.get(remoteId) || { attempts: 0, negTimer: null, restartTimer: null };
+      if (meta.negTimer) clearTimeout(meta.negTimer);
+      meta.negTimer = setTimeout(() => {
+        if (peer.connectionState !== 'connected' && peer.iceConnectionState !== 'connected' && peer.iceConnectionState !== 'completed') {
+          const msg = `Timeout negoziazione con ${remoteId}`;
+          recordError(msg);
+          scheduleIceRestart(remoteId, peer);
+        }
+      }, 12000);
+      peerMeta.set(remoteId, meta);
+    }
+
+    function disarmNegotiationTimeout(remoteId) {
+      const meta = peerMeta.get(remoteId);
+      if (meta && meta.negTimer) { clearTimeout(meta.negTimer); meta.negTimer = null; }
+    }
+
+    async function scheduleIceRestart(remoteId, peer) {
+      if (manualDisconnect || !peers.has(remoteId)) return;
+      const meta = peerMeta.get(remoteId) || { attempts: 0, negTimer: null, restartTimer: null };
+      if (meta.attempts >= 3) {
+        const msg = `Riconnessione ICE esaurita per ${remoteId}`;
+        recordError(msg);
+        setStatus('connessione caduta — usa Reset o Crea Offerta');
+        return;
+      }
+      if (meta.restartTimer) return;
+      const delay = Math.min(12000, 1500 * Math.pow(2, meta.attempts));
+      meta.attempts += 1;
+      peerMeta.set(remoteId, meta);
+      setStatus(`ICE restart tra ${Math.round(delay / 1000)}s...`);
+
+      meta.restartTimer = setTimeout(async () => {
+        const curMeta = peerMeta.get(remoteId);
+        if (curMeta) curMeta.restartTimer = null;
+        if (manualDisconnect || !ws || ws.readyState !== WebSocket.OPEN || !peers.has(remoteId)) return;
+        try {
+          if ($('role').value === 'sender' && localStream) {
+            await createOfferForPeer(remoteId, true);
+          } else if ($('role').value === 'receiver') {
+            sendSignal({ type: 'peer-joined', role: 'receiver', restart: true });
+          }
+        } catch (err) {
+          recordError(err && err.message ? err.message : 'ICE restart fallito');
+        }
+      }, delay);
+    }
+
     function getOrCreatePeer(remoteId) {
       closePeer(remoteId);
       const peer = new RTCPeerConnection(rtcConfig);
       peers.set(remoteId, peer);
+      peerMeta.set(remoteId, { attempts: 0, negTimer: null, restartTimer: null });
 
       peer.ontrack = (event) => {
+        if ($('role').value !== 'receiver') return;
         videoView.muted = true;
         videoView.srcObject = event.streams[0] || new MediaStream([event.track]);
         videoView.play().catch(() => {});
@@ -333,9 +458,30 @@
         }
       };
 
+      peer.oniceconnectionstatechange = () => {
+        lastIceState = peer.iceConnectionState;
+        if (peer.iceConnectionState === 'connected' || peer.iceConnectionState === 'completed') {
+          disarmNegotiationTimeout(remoteId);
+          const m = peerMeta.get(remoteId);
+          if (m) m.attempts = 0;
+        } else if (peer.iceConnectionState === 'failed' || peer.iceConnectionState === 'disconnected') {
+          recordError(`ICE ${peer.iceConnectionState}`);
+          scheduleIceRestart(remoteId, peer);
+        }
+        renderDiagnostics();
+      };
+
       peer.onconnectionstatechange = () => {
-        if (peer.connectionState === 'failed' || peer.connectionState === 'closed') {
-          closePeer(remoteId);
+        lastConnState = peer.connectionState;
+        if (peer.connectionState === 'connected') {
+          disarmNegotiationTimeout(remoteId);
+        } else if (peer.connectionState === 'failed' || peer.connectionState === 'closed') {
+          if (peer.connectionState === 'failed') {
+            recordError('Peer connection failed');
+            scheduleIceRestart(remoteId, peer);
+          } else {
+            closePeer(remoteId);
+          }
         }
         updateResolutionBadge();
         setStatus($('role').value === 'sender' ? `attivi ${peers.size} monitor` : `connessione ${peer.connectionState}`);
@@ -348,12 +494,13 @@
       return peer;
     }
 
-    async function createOfferForPeer(remoteId) {
+    async function createOfferForPeer(remoteId, iceRestart = false) {
       if (!localStream && $('role').value === 'sender') return;
-      const peer = getOrCreatePeer(remoteId);
+      const peer = peers.has(remoteId) && iceRestart ? peers.get(remoteId) : getOrCreatePeer(remoteId);
       await applyQualityToAllPeers();
-      const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver' });
+      const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver', iceRestart });
       await peer.setLocalDescription(offer);
+      armNegotiationTimeout(remoteId, peer);
       $('localSdp').value = JSON.stringify(peer.localDescription);
       sendSignal({ type: 'offer', to: remoteId, sdp: peer.localDescription });
       setStatus(`offerta inviata (${peers.size} monitor)`);
@@ -396,6 +543,7 @@
             await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
             const answer = await peer.createAnswer();
             await peer.setLocalDescription(answer);
+            armNegotiationTimeout(remoteId, peer);
             $('localSdp').value = JSON.stringify(peer.localDescription);
             sendSignal({ type: 'answer', to: remoteId, sdp: peer.localDescription });
             setStatus('offerta ricevuta — answer inviata');
@@ -403,6 +551,7 @@
             const peer = peers.get(remoteId);
             if (peer && peer.signalingState === 'have-local-offer') {
               await peer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              disarmNegotiationTimeout(remoteId);
               setStatus(`collegato (${peers.size} monitor)`);
             }
           } else if (msg.type === 'ice' && msg.candidate) {
@@ -411,23 +560,31 @@
               try { await peer.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
             }
           }
-        } catch (err) { setStatus('errore segnalazione: ' + err.message); }
+        } catch (err) {
+          recordError(err && err.message ? err.message : 'errore segnalazione');
+          setStatus('errore segnalazione: ' + lastErrorMsg);
+        }
       };
       ws.onclose = () => {
         setWsStatus('disconnesso');
-        if (!manualDisconnect) {
+        if (!manualDisconnect && reconnectAttempt < 8) {
           reconnectAttempt += 1;
-          const delay = Math.min(15000, 1500 * reconnectAttempt);
+          const delay = Math.min(15000, 1500 * Math.pow(1.6, reconnectAttempt - 1));
           setWsStatus(`disconnesso — riconnessione tra ${Math.round(delay / 1000)}s...`);
           reconnectTimer = setTimeout(connectWebSocket, delay);
         }
       };
-      ws.onerror = () => setWsStatus('errore di connessione');
+      ws.onerror = () => {
+        recordError('WebSocket errore di connessione');
+        setWsStatus('errore di connessione');
+      };
     }
 
     async function startMedia() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStatus('getUserMedia bloccato (apri il link diretto in HTTPS, non in iframe)');
+        const msg = 'getUserMedia bloccato (apri il link diretto in HTTPS, non in iframe)';
+        recordError(msg);
+        setStatus(msg);
         return;
       }
       if ($('role').value === 'receiver') {
@@ -436,10 +593,20 @@
       }
 
       const oldStream = localStream;
-      const { stream: newStream, used } = await acquireCameraWithFallback();
-      const newVideoTrack = newStream.getVideoTracks()[0];
+      let acquired;
+      try {
+        acquired = await acquireCameraWithFallback();
+      } catch (err) {
+        const msg = formatMediaError(err);
+        recordError(msg);
+        setStatus('errore: ' + msg);
+        return;
+      }
 
-      // Sostituisce la traccia video al volo senza chiudere le connessioni attive
+      const { stream: newStream, used } = acquired;
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      bindTrackLifecycle(newVideoTrack);
+
       if (peers.size > 0 && newVideoTrack) {
         for (const peer of peers.values()) {
           const sender = peer.getSenders().find((s) => s.track && s.track.kind === 'video');
@@ -451,7 +618,7 @@
 
       localStream = newStream;
       if (oldStream && oldStream !== newStream) {
-        oldStream.getTracks().forEach((t) => t.stop());
+        stopStreamTracks(oldStream);
       }
 
       await requestWakeLock();
@@ -471,22 +638,30 @@
       await applyQualityToAllPeers();
       const offer = await peer.createOffer({ offerToReceiveVideo: $('role').value === 'receiver' });
       await peer.setLocalDescription(offer);
+      armNegotiationTimeout('manual', peer);
       $('localSdp').value = JSON.stringify(peer.localDescription);
       setStatus('offerta manuale creata');
     }
 
     async function applyRemoteSdp() {
       const raw = $('remoteSdp').value.trim(); if (!raw) return;
-      const desc = JSON.parse(raw);
-      const peer = desc.type === 'offer' ? getOrCreatePeer('manual') : (peers.get('manual') || getOrCreatePeer('manual'));
-      await peer.setRemoteDescription(new RTCSessionDescription(desc));
-      if (desc.type === 'offer') {
-        const answer = await peer.createAnswer();
-        await peer.setLocalDescription(answer);
-        $('localSdp').value = JSON.stringify(peer.localDescription);
-        setStatus('answer generata — inviala al trasmettitore');
-      } else {
-        setStatus('answer applicata');
+      try {
+        const desc = JSON.parse(raw);
+        const peer = desc.type === 'offer' ? getOrCreatePeer('manual') : (peers.get('manual') || getOrCreatePeer('manual'));
+        await peer.setRemoteDescription(new RTCSessionDescription(desc));
+        if (desc.type === 'offer') {
+          const answer = await peer.createAnswer();
+          await peer.setLocalDescription(answer);
+          $('localSdp').value = JSON.stringify(peer.localDescription);
+          setStatus('answer generata — inviala al trasmettitore');
+        } else {
+          disarmNegotiationTimeout('manual');
+          setStatus('answer applicata');
+        }
+      } catch (err) {
+        const msg = 'SDP non valido: ' + (err && err.message ? err.message : 'errore');
+        recordError(msg);
+        setStatus(msg);
       }
     }
 
@@ -497,30 +672,63 @@
     }
 
     document.addEventListener('fullscreenchange', () => { $('btnFs').textContent = document.fullscreenElement ? 'Esci' : 'Schermo intero'; });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && localStream && $('role').value === 'sender') requestWakeLock(); });
+
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'hidden') {
+        backgroundedAt = Date.now();
+        await releaseWakeLock();
+        renderDiagnostics();
+      } else if (document.visibilityState === 'visible') {
+        const elapsed = backgroundedAt ? Date.now() - backgroundedAt : 0;
+        backgroundedAt = 0;
+        if ($('role').value === 'sender' && localStream) {
+          await requestWakeLock();
+          const tr = localStream.getVideoTracks()[0];
+          if (!tr || tr.readyState === 'ended') {
+            setStatus('in attesa di riavvio camera (tocca Avvia camera)');
+          }
+        }
+        if (!manualDisconnect && elapsed > 10000 && (!ws || ws.readyState !== WebSocket.OPEN)) {
+          reconnectAttempt = 0;
+          connectWebSocket();
+        }
+        renderDiagnostics();
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      manualDisconnect = true;
+      clearReconnectTimer();
+      closeAllPeers();
+      stopStreamTracks(localStream);
+      localStream = null;
+      if (ws) { try { ws.onclose = null; ws.close(); } catch (_) {} ws = null; }
+    });
+
     $('btnBlackout').addEventListener('click', () => { enterBlackout().catch(() => {}); });
     blackout.addEventListener('click', () => { const now = Date.now(); if (now - lastBlackoutTap < 350) { lastBlackoutTap = 0; exitBlackout().catch(() => {}); } else lastBlackoutTap = now; });
     $('role').addEventListener('change', syncRoleVisibility);
     $('qualityMode').addEventListener('change', () => { updateResolutionBadge(); applyQualityToAllPeers().catch(() => {}); });
-    $('preset').addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => setStatus('errore: ' + e.message)); });
-    $('facing').addEventListener('change', () => { cameraDevice.value = ''; if ($('role').value === 'sender' && localStream) startMedia().catch((e) => setStatus('errore: ' + e.message)); });
-    cameraDevice.addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => setStatus('errore: ' + e.message)); });
+    $('preset').addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }); });
+    $('facing').addEventListener('change', () => { cameraDevice.value = ''; if ($('role').value === 'sender' && localStream) startMedia().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }); });
+    cameraDevice.addEventListener('change', () => { if ($('role').value === 'sender' && localStream) startMedia().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }); });
     zoomRange.addEventListener('input', () => { zoomLabel.textContent = `${Number(zoomRange.value).toFixed(1)}×`; });
     zoomRange.addEventListener('change', () => { applyZoomValue(zoomRange.value); });
     btnZoomMin.addEventListener('click', () => { if (zoomCaps && zoomCaps.min !== undefined) applyZoomValue(zoomCaps.min); });
-    $('btnStart').addEventListener('click', () => startMedia().catch((e) => setStatus('errore: ' + e.message)));
+    $('btnStart').addEventListener('click', () => startMedia().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }));
     $('btnWsConnect').addEventListener('click', connectWebSocket);
     $('btnShareLink').addEventListener('click', async () => { const link = buildMonitorLink(); try { await navigator.clipboard.writeText(link); setWsStatus('link monitor copiato negli appunti'); } catch (_) { setWsStatus(link); } });
-    $('btnCreateOffer').addEventListener('click', () => createManualOffer().catch((e) => setStatus('errore: ' + e.message)));
-    $('btnApplyRemote').addEventListener('click', () => applyRemoteSdp().catch((e) => setStatus('errore: ' + e.message)));
+    $('btnCreateOffer').addEventListener('click', () => createManualOffer().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }));
+    $('btnApplyRemote').addEventListener('click', () => applyRemoteSdp().catch((e) => { recordError(e.message); setStatus('errore: ' + e.message); }));
     $('btnFs').addEventListener('click', toggleFullscreen);
     $('btnCopy').addEventListener('click', () => { navigator.clipboard?.writeText($('localSdp').value).catch(() => {}); });
     $('btnReset').addEventListener('click', async () => {
-      manualDisconnect = true; clearReconnectTimer(); reconnectAttempt = 0; remoteQualityMode = null;
+      manualDisconnect = true; clearReconnectTimer(); reconnectAttempt = 0; remoteQualityMode = null; lastErrorMsg = 'nessuno';
       await exitBlackout(); await releaseWakeLock();
       if (ws) { ws.onclose = null; ws.close(); ws = null; }
       closeAllPeers();
-      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+      stopStreamTracks(localStream);
+      localStream = null;
       configureZoomControls(null); videoView.srcObject = null; $('localSdp').value = ''; resBadge.textContent = 'Risoluzione: --'; setStatus('resettato'); setWsStatus('disconnesso');
     });
 
@@ -556,6 +764,7 @@
       installBanner.style.display = 'flex';
     }
     if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    renderDiagnostics();
   </script>
 </body>
 </html>
